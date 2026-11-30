@@ -65,7 +65,12 @@ export async function DELETE(_: Request, { params }: { params: Promise<{ id: str
   try {
     await requireSession();
     const { id } = await params;
-    await db.batch.delete({ where: { id } });
+    // Students have no cascade from Batch in schema, so delete them first.
+    // Payment/Installment/Mark/StudentScholarship cascade from Student.
+    await db.$transaction([
+      db.student.deleteMany({ where: { batchId: id } }),
+      db.batch.delete({ where: { id } }),
+    ]);
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error(err);

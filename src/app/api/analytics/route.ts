@@ -4,12 +4,25 @@ import { requireSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
     await requireSession();
+    const { searchParams } = new URL(req.url);
+    const batchId = searchParams.get("batchId") || null;
+    const dateFrom = searchParams.get("dateFrom") || null;
+    const dateTo = searchParams.get("dateTo") || null;
 
     const [payments, students] = await Promise.all([
       db.payment.findMany({
+        where: {
+          ...(batchId && { student: { batchId } }),
+          ...((dateFrom || dateTo) && {
+            dueDate: {
+              ...(dateFrom && { gte: new Date(dateFrom) }),
+              ...(dateTo && { lte: new Date(dateTo + "T23:59:59Z") }),
+            },
+          }),
+        },
         include: {
           student: {
             select: {
@@ -20,7 +33,10 @@ export async function GET() {
         },
       }),
       db.student.findMany({
-        where: { archived: false },
+        where: {
+          archived: false,
+          ...(batchId && { batchId }),
+        },
         include: {
           progressStage: { select: { name: true } },
           package: { select: { name: true } },

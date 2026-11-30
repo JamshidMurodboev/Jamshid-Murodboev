@@ -10,6 +10,12 @@ import {
 import { formatCurrency } from "@/lib/utils";
 import { TrendingUp, DollarSign, AlertTriangle, Users, Percent } from "lucide-react";
 import { useLanguage } from "@/context/lang-context";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
+
+interface Batch { id: string; name: string; status: string }
 
 interface AnalyticsData {
   totalDue: number;
@@ -99,21 +105,68 @@ function KPICard({ icon, label, value, sub, color }: {
 export function AnalyticsClient() {
   const [data, setData] = useState<AnalyticsData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [batches, setBatches] = useState<Batch[]>([]);
+  const [batchFilter, setBatchFilter] = useState("all");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const { t } = useLanguage();
 
   useEffect(() => {
-    fetch("/api/analytics")
+    fetch("/api/batches").then((r) => r.json()).then(setBatches).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    setLoading(true);
+    const params = new URLSearchParams();
+    if (batchFilter !== "all") params.set("batchId", batchFilter);
+    if (dateFrom) params.set("dateFrom", dateFrom);
+    if (dateTo) params.set("dateTo", dateTo);
+    fetch(`/api/analytics?${params}`)
       .then((r) => r.json())
       .then(setData)
       .finally(() => setLoading(false));
-  }, []);
+  }, [batchFilter, dateFrom, dateTo]);
 
   if (loading) return <AnalyticsSkeleton />;
   if (!data) return <div className="text-muted-foreground">{t.analytics.loadError}</div>;
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">{t.analytics.title}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">{t.analytics.title}</h1>
+        <div className="flex flex-wrap items-center gap-3">
+          <Select value={batchFilter} onValueChange={setBatchFilter}>
+            <SelectTrigger className="w-48">
+              <SelectValue placeholder={t.analytics.allBatches} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{t.analytics.allBatches}</SelectItem>
+              {batches.map((b) => (
+                <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <div className="flex items-center gap-2">
+            <Input
+              type="date"
+              className="w-36"
+              value={dateFrom}
+              onChange={(e) => setDateFrom(e.target.value)}
+              placeholder={t.analytics.dateFrom}
+              title={t.analytics.dateFrom}
+            />
+            <span className="text-muted-foreground text-sm">—</span>
+            <Input
+              type="date"
+              className="w-36"
+              value={dateTo}
+              onChange={(e) => setDateTo(e.target.value)}
+              placeholder={t.analytics.dateTo}
+              title={t.analytics.dateTo}
+            />
+          </div>
+        </div>
+      </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         <KPICard

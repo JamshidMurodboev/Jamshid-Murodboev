@@ -14,7 +14,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Users, ChevronRight, Pencil } from "lucide-react";
+import { Plus, Users, ChevronRight, Pencil, Search } from "lucide-react";
 import { formatDate } from "@/lib/utils";
 import { useLanguage } from "@/context/lang-context";
 
@@ -41,6 +41,10 @@ export function BatchesClient() {
   const [editOpen, setEditOpen] = useState(false);
   const [editingBatch, setEditingBatch] = useState<Batch | null>(null);
   const [saving, setSaving] = useState(false);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
 
   useEffect(() => {
     Promise.all([
@@ -119,16 +123,63 @@ export function BatchesClient() {
 
   if (loading) return <div className="text-muted-foreground">{t.common.loading}</div>;
 
+  const filteredBatches = batches.filter((b) => {
+    if (search && !b.name.toLowerCase().includes(search.toLowerCase())) return false;
+    if (statusFilter !== "all" && b.status !== statusFilter) return false;
+    if (dateFrom && b.startDate < dateFrom) return false;
+    if (dateTo && b.startDate > dateTo) return false;
+    return true;
+  });
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">{t.batches.title}</h1>
         <Button onClick={() => setOpen(true)}>
           <Plus className="mr-2 h-4 w-4" /> {t.batches.newBatch}
         </Button>
       </div>
 
-      {batches.length === 0 ? (
+      <div className="flex flex-wrap gap-3">
+        <div className="relative flex-1 min-w-[180px] max-w-xs">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            className="pl-9"
+            placeholder={t.batches.searchBatches}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+        <Select value={statusFilter} onValueChange={setStatusFilter}>
+          <SelectTrigger className="w-44">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{t.batches.allStatuses}</SelectItem>
+            <SelectItem value="ACTIVE">{t.common.active}</SelectItem>
+            <SelectItem value="CLOSED">{t.batches.closeBatch}</SelectItem>
+          </SelectContent>
+        </Select>
+        <div className="flex items-center gap-2">
+          <Input
+            type="date"
+            className="w-36"
+            value={dateFrom}
+            onChange={(e) => setDateFrom(e.target.value)}
+            title={t.batches.startDate}
+          />
+          <span className="text-muted-foreground text-sm">—</span>
+          <Input
+            type="date"
+            className="w-36"
+            value={dateTo}
+            onChange={(e) => setDateTo(e.target.value)}
+            title={t.batches.endDate}
+          />
+        </div>
+      </div>
+
+      {filteredBatches.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center text-muted-foreground">
             {t.batches.noBatches}
@@ -136,7 +187,7 @@ export function BatchesClient() {
         </Card>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {batches.map((batch) => (
+          {filteredBatches.map((batch) => (
             <div key={batch.id} className="relative">
               <Link href={`/batches/${batch.id}`}>
                 <Card className="cursor-pointer transition-shadow hover:shadow-md">

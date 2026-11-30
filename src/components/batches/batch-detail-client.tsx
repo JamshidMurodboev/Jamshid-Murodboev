@@ -180,7 +180,11 @@ export function BatchDetailClient({ batchId, isAdmin }: { batchId: string; isAdm
   }
 
   async function deleteBatch() {
-    await fetch(`/api/batches/${batchId}`, { method: "DELETE" });
+    const res = await fetch(`/api/batches/${batchId}`, { method: "DELETE" });
+    if (!res.ok) {
+      toast({ title: t.common.error, variant: "destructive" });
+      return;
+    }
     toast({ title: t.batches.deleteBatch });
     router.push("/batches");
   }

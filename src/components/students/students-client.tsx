@@ -68,6 +68,8 @@ export function StudentsClient() {
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState("");
   const [selectedBatch, setSelectedBatch] = useState(searchParams.get("batchId") ?? "all");
+  const [stageFilter, setStageFilter] = useState("all");
+  const [balanceFilter, setBalanceFilter] = useState("all");
   const [view, setView] = useState<"table" | "kanban">("table");
   const [formBatchId, setFormBatchId] = useState("");
   const [priceCurrency, setPriceCurrency] = useState("UZS");
@@ -84,11 +86,12 @@ export function StudentsClient() {
     const params = new URLSearchParams();
     if (selectedBatch !== "all") params.set("batchId", selectedBatch);
     if (search) params.set("search", search);
+    if (stageFilter !== "all") params.set("stage", stageFilter);
     const res = await fetch(`/api/students?${params}`);
     const data = await res.json();
     setStudents(data);
     setSelectedIds(new Set());
-  }, [selectedBatch, search]);
+  }, [selectedBatch, search, stageFilter]);
 
   useEffect(() => {
     Promise.all([
@@ -198,10 +201,10 @@ export function StudentsClient() {
   }
 
   function toggleSelectAll() {
-    if (selectedIds.size === students.length) {
+    if (selectedIds.size === displayedStudents.length) {
       setSelectedIds(new Set());
     } else {
-      setSelectedIds(new Set(students.map((s) => s.id)));
+      setSelectedIds(new Set(displayedStudents.map((s) => s.id)));
     }
   }
 
@@ -227,17 +230,17 @@ export function StudentsClient() {
   }
 
   function handleExportCSV() {
-    const exportList = selectedIds.size > 0 ? students.filter((s) => selectedIds.has(s.id)) : students;
+    const exportList = selectedIds.size > 0 ? displayedStudents.filter((s) => selectedIds.has(s.id)) : displayedStudents;
     downloadCSV(studentsToRows(exportList), "students");
   }
 
   function handleExportExcel() {
-    const exportList = selectedIds.size > 0 ? students.filter((s) => selectedIds.has(s.id)) : students;
+    const exportList = selectedIds.size > 0 ? displayedStudents.filter((s) => selectedIds.has(s.id)) : displayedStudents;
     downloadExcel(studentsToRows(exportList), "Students", "students");
   }
 
   function handleExportPDF() {
-    const exportList = selectedIds.size > 0 ? students.filter((s) => selectedIds.has(s.id)) : students;
+    const exportList = selectedIds.size > 0 ? displayedStudents.filter((s) => selectedIds.has(s.id)) : displayedStudents;
     const rows = exportList.map((s) => `
       <tr>
         <td>${s.fullName}</td>
@@ -261,6 +264,12 @@ export function StudentsClient() {
   }
 
   const balance = (s: Student) => s.payments.reduce((sum, p) => sum + (p.amountDue - p.amountPaid), 0);
+
+  const displayedStudents = students.filter((s) => {
+    if (balanceFilter === "withBalance") return balance(s) > 0;
+    if (balanceFilter === "noBalance") return balance(s) <= 0;
+    return true;
+  });
 
   return (
     <div className="space-y-6">
@@ -303,7 +312,7 @@ export function StudentsClient() {
           />
         </div>
         <Select value={selectedBatch} onValueChange={setSelectedBatch}>
-          <SelectTrigger className="w-52">
+          <SelectTrigger className="w-44">
             <SelectValue placeholder={t.students.allBatches} />
           </SelectTrigger>
           <SelectContent>
@@ -311,6 +320,27 @@ export function StudentsClient() {
             {batches.map((b) => (
               <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
             ))}
+          </SelectContent>
+        </Select>
+        <Select value={stageFilter} onValueChange={setStageFilter}>
+          <SelectTrigger className="w-44">
+            <SelectValue placeholder={t.students.allStages} />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{t.students.allStages}</SelectItem>
+            {stages.map((s) => (
+              <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={balanceFilter} onValueChange={setBalanceFilter}>
+          <SelectTrigger className="w-44">
+            <SelectValue placeholder={t.students.balanceStatus} />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{t.students.balanceStatus}</SelectItem>
+            <SelectItem value="withBalance">{t.students.withBalance}</SelectItem>
+            <SelectItem value="noBalance">{t.students.noBalance}</SelectItem>
           </SelectContent>
         </Select>
         <div className="flex rounded-md border overflow-hidden">
@@ -335,10 +365,10 @@ export function StudentsClient() {
 
       {loading ? (
         <TableSkeleton />
-      ) : students.length === 0 ? (
+      ) : displayedStudents.length === 0 ? (
         <EmptyState onAdd={() => setOpen(true)} />
       ) : view === "kanban" ? (
-        <KanbanView students={students} stages={stages} balance={balance} onNavigate={(id) => router.push(`/students/${id}`)} />
+        <KanbanView students={displayedStudents} stages={stages} balance={balance} onNavigate={(id) => router.push(`/students/${id}`)} />
       ) : (
         <div className="rounded-md border overflow-hidden">
           <Table>
@@ -348,7 +378,7 @@ export function StudentsClient() {
                   <input
                     type="checkbox"
                     className="rounded"
-                    checked={students.length > 0 && selectedIds.size === students.length}
+                    checked={displayedStudents.length > 0 && selectedIds.size === displayedStudents.length}
                     onChange={toggleSelectAll}
                   />
                 </TableHead>
@@ -361,7 +391,7 @@ export function StudentsClient() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {students.map((s) => (
+              {displayedStudents.map((s) => (
                 <TableRow
                   key={s.id}
                   className={`cursor-pointer hover:bg-muted/30 transition-colors ${selectedIds.has(s.id) ? "bg-primary/5" : ""}`}

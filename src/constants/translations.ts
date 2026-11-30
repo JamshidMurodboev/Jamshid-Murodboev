@@ -97,6 +97,8 @@ export const TRANSLATIONS = {
       noDocuments: "Hujjatlar biriktirilmagan.",
       documentLinks: "Hujjat havolalari (har biri yangi qatorda)",
       deleteConfirm: "Kursni o'chirishni tasdiqlaysizmi?",
+      searchBatches: "Kurs nomi bo'yicha qidirish…",
+      allStatuses: "Barcha holatlar",
     },
     students: {
       title: "Talabalar",
@@ -135,6 +137,10 @@ export const TRANSLATIONS = {
       moveToStage: "Bosqichga o'tkazish",
       moveToBatch: "Kursga o'tkazish",
       addScholarship: "Stipendiya qo'shish",
+      allStages: "Barcha bosqichlar",
+      withBalance: "Qarz bor",
+      noBalance: "To'liq to'langan",
+      balanceStatus: "To'lov holati",
     },
     payments: {
       title: "To'lovlar",
@@ -221,6 +227,10 @@ export const TRANSLATIONS = {
       noPackage: "Paket ma'lumoti yo'q.",
       noStage: "Bosqich ma'lumoti yo'q.",
       noPayment: "To'lov ma'lumoti yo'q.",
+      allBatches: "Barcha kurslar",
+      dateFrom: "Dan",
+      dateTo: "Gacha",
+      filterBatch: "Kurs",
     },
     attendance: {
       title: "Vazifa/Davomat",
@@ -366,6 +376,8 @@ export const TRANSLATIONS = {
       noDocuments: "Документы не прикреплены.",
       documentLinks: "Ссылки на документы (каждая с новой строки)",
       deleteConfirm: "Вы уверены, что хотите удалить курс?",
+      searchBatches: "Поиск по названию курса…",
+      allStatuses: "Все статусы",
     },
     students: {
       title: "Студенты",
@@ -404,6 +416,10 @@ export const TRANSLATIONS = {
       moveToStage: "Переместить на этап",
       moveToBatch: "Переместить в курс",
       addScholarship: "Добавить стипендию",
+      allStages: "Все этапы",
+      withBalance: "Есть долг",
+      noBalance: "Оплачено полностью",
+      balanceStatus: "Статус оплаты",
     },
     payments: {
       title: "Платежи",
@@ -490,6 +506,10 @@ export const TRANSLATIONS = {
       noPackage: "Данных по пакетам пока нет.",
       noStage: "Данных по этапам пока нет.",
       noPayment: "Данных по платежам пока нет.",
+      allBatches: "Все курсы",
+      dateFrom: "С",
+      dateTo: "До",
+      filterBatch: "Курс",
     },
     attendance: {
       title: "Задачи/Посещаемость",
