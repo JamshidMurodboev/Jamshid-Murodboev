@@ -204,7 +204,7 @@ export function BatchDetailClient({ batchId, isAdmin }: { batchId: string; isAdm
           </Button>
           <h1 className="text-2xl font-bold">{batch.name}</h1>
           <Badge variant={batch.status === "ACTIVE" ? "default" : "secondary"}>
-            {batch.status === "ACTIVE" ? t.common.active : t.batches.closeBatch}
+            {batch.status === "ACTIVE" ? t.common.active : t.batches.closedBatches}
           </Badge>
         </div>
         <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>

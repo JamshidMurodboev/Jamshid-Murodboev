@@ -268,13 +268,13 @@ export function StudentsClient() {
   const balance = (s: Student) => s.payments.reduce((sum, p) => sum + (p.amountDue - p.amountPaid), 0);
 
   const allPackages = Array.from(
-    new Map(students.filter((s) => s.package).map((s) => [s.package!.id, s.package!])).values()
+    new Map(students.filter((s) => s.package).map((s) => [s.package!.name, s.package!])).values()
   );
 
   const displayedStudents = students.filter((s) => {
     if (balanceFilter === "withBalance" && balance(s) <= 0) return false;
     if (balanceFilter === "noBalance" && balance(s) > 0) return false;
-    if (packageFilter !== "all" && s.package?.id !== packageFilter) return false;
+    if (packageFilter !== "all" && s.package?.name !== packageFilter) return false;
     return true;
   });
 
@@ -357,7 +357,7 @@ export function StudentsClient() {
           <SelectContent>
             <SelectItem value="all">{t.students.package}</SelectItem>
             {allPackages.map((p) => (
-              <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+              <SelectItem key={p.name} value={p.name}>{p.name}</SelectItem>
             ))}
           </SelectContent>
         </Select>

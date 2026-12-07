@@ -21,6 +21,8 @@ export interface ExportMark {
   studentId: string;
   attendance: MarkValue;
   assignment: MarkValue;
+  assignment2?: MarkValue;
+  assignment3?: MarkValue;
 }
 
 export interface ExportData {

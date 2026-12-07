@@ -107,8 +107,6 @@ export function AnalyticsClient() {
   const [loading, setLoading] = useState(true);
   const [batches, setBatches] = useState<Batch[]>([]);
   const [batchFilter, setBatchFilter] = useState("all");
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
   const { t } = useLanguage();
 
   useEffect(() => {
@@ -119,13 +117,11 @@ export function AnalyticsClient() {
     setLoading(true);
     const params = new URLSearchParams();
     if (batchFilter !== "all") params.set("batchId", batchFilter);
-    if (dateFrom) params.set("dateFrom", dateFrom);
-    if (dateTo) params.set("dateTo", dateTo);
     fetch(`/api/analytics?${params}`)
       .then((r) => r.json())
       .then(setData)
       .finally(() => setLoading(false));
-  }, [batchFilter, dateFrom, dateTo]);
+  }, [batchFilter]);
 
   if (loading) return <AnalyticsSkeleton />;
   if (!data) return <div className="text-muted-foreground">{t.analytics.loadError}</div>;
@@ -146,25 +142,6 @@ export function AnalyticsClient() {
               ))}
             </SelectContent>
           </Select>
-          <div className="flex items-center gap-2">
-            <Input
-              type="date"
-              className="w-36"
-              value={dateFrom}
-              onChange={(e) => setDateFrom(e.target.value)}
-              placeholder={t.analytics.dateFrom}
-              title={t.analytics.dateFrom}
-            />
-            <span className="text-muted-foreground text-sm">—</span>
-            <Input
-              type="date"
-              className="w-36"
-              value={dateTo}
-              onChange={(e) => setDateTo(e.target.value)}
-              placeholder={t.analytics.dateTo}
-              title={t.analytics.dateTo}
-            />
-          </div>
         </div>
       </div>
 

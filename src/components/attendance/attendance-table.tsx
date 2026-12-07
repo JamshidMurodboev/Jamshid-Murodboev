@@ -28,7 +28,10 @@ import {
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-interface Lesson { id: string; number: number; title: string | null; order: number }
+interface Lesson {
+  id: string; number: number; title: string | null; order: number;
+  hasAttendance: boolean; assignmentCount: number;
+}
 interface Student {
   id: string;
   fullName: string;
@@ -41,9 +44,11 @@ interface MarkRecord {
   studentId: string;
   attendance: MarkValue;
   assignment: MarkValue;
+  assignment2: MarkValue;
+  assignment3: MarkValue;
 }
 
-type MarkField = "attendance" | "assignment";
+type MarkField = "attendance" | "assignment" | "assignment2" | "assignment3";
 
 const DEGREE_ORDER: Record<string, number> = { BACHELOR: 0, MASTER: 1, PHD: 2, EXCHANGE: 3 };
 
@@ -112,8 +117,17 @@ function WarningList({
     const excusedLessons: string[] = [];
     for (const l of lessons) {
       const m = marks.get(markKey(l.id, s.id));
-      if (m?.attendance === "missed" || m?.assignment === "missed") missedLessons.push(lessonTitle(l, lang));
-      if (m?.attendance === "excused" || m?.assignment === "excused") excusedLessons.push(lessonTitle(l, lang));
+      const fields: MarkField[] = [];
+      if (l.hasAttendance !== false) fields.push("attendance");
+      if ((l.assignmentCount ?? 1) >= 1) fields.push("assignment");
+      if ((l.assignmentCount ?? 1) >= 2) fields.push("assignment2");
+      if ((l.assignmentCount ?? 1) >= 3) fields.push("assignment3");
+      for (const f of fields) {
+        if (m?.[f] === "missed") { missedLessons.push(lessonTitle(l, lang)); break; }
+      }
+      for (const f of fields) {
+        if (m?.[f] === "excused") { excusedLessons.push(lessonTitle(l, lang)); break; }
+      }
     }
     const mc = missedLessons.length;
     const ec = excusedLessons.length;
@@ -187,12 +201,24 @@ function ExportLayout({
   const HEADER_BG = "#4f5d3a";
   const HEADER_FG = "#ffffff";
 
+  function lFields(l: Lesson): MarkField[] {
+    const f: MarkField[] = [];
+    if (l.hasAttendance !== false) f.push("attendance");
+    const ac = l.assignmentCount ?? 1;
+    if (ac >= 1) f.push("assignment");
+    if (ac >= 2) f.push("assignment2");
+    if (ac >= 3) f.push("assignment3");
+    return f;
+  }
+
   function studentCounts(s: Student) {
     let missed = 0, excused = 0;
     for (const l of lessons) {
       const m = marks.get(markKey(l.id, s.id));
-      if (m?.attendance === "missed" || m?.assignment === "missed") missed++;
-      if (m?.attendance === "excused" || m?.assignment === "excused") excused++;
+      for (const f of lFields(l)) {
+        if (m?.[f] === "missed") missed++;
+        if (m?.[f] === "excused") excused++;
+      }
     }
     return { missed, excused };
   }
@@ -210,14 +236,17 @@ function ExportLayout({
               <th rowSpan={2} style={{ background: HEADER_BG, color: HEADER_FG, padding: "8px 10px", textAlign: "center", border: "1px solid rgba(255,255,255,0.15)", width: 36 }}>№</th>
               <th rowSpan={2} style={{ background: HEADER_BG, color: HEADER_FG, padding: "8px 12px", textAlign: "left", border: "1px solid rgba(255,255,255,0.15)", minWidth: 180 }}>{t.attendance.colName}</th>
               {lessons.map((l) => (
-                <th key={l.id} colSpan={2} style={{ background: HEADER_BG, color: HEADER_FG, padding: "8px 4px", textAlign: "center", border: "1px solid rgba(255,255,255,0.15)" }}>{lessonTitle(l, lang)}</th>
+                <th key={l.id} colSpan={lFields(l).length || 1} style={{ background: HEADER_BG, color: HEADER_FG, padding: "8px 4px", textAlign: "center", border: "1px solid rgba(255,255,255,0.15)" }}>{lessonTitle(l, lang)}</th>
               ))}
             </tr>
             <tr>
-              {lessons.map((l) => ([
-                <th key={`${l.id}-a`} style={{ background: HEADER_BG, color: HEADER_FG, padding: "5px 4px", textAlign: "center", fontSize: 11, border: "1px solid rgba(255,255,255,0.15)" }}>{t.attendance.colAttendance}</th>,
-                <th key={`${l.id}-v`} style={{ background: HEADER_BG, color: HEADER_FG, padding: "5px 4px", textAlign: "center", fontSize: 11, border: "1px solid rgba(255,255,255,0.15)" }}>{t.attendance.colAssignment}</th>,
-              ]))}
+              {lessons.map((l) =>
+                lFields(l).map((field) => (
+                  <th key={`${l.id}-${field}`} style={{ background: HEADER_BG, color: HEADER_FG, padding: "5px 4px", textAlign: "center", fontSize: 11, border: "1px solid rgba(255,255,255,0.15)" }}>
+                    {field === "attendance" ? t.attendance.colAttendance : t.attendance.colAssignment + (field === "assignment2" ? " 2" : field === "assignment3" ? " 3" : "")}
+                  </th>
+                ))
+              )}
             </tr>
           </thead>
           <tbody>
@@ -236,10 +265,10 @@ function ExportLayout({
                   </td>
                   {lessons.map((l) => {
                     const m = marks.get(markKey(l.id, s.id));
-                    return ([
-                      <td key={`${l.id}-a`} style={{ textAlign: "center", padding: "4px 2px", border: "1px solid #e5e5e5", color: m?.attendance ? ICON_COLOR[m.attendance] : "#ccc", fontWeight: 700, fontSize: 14 }}>{m?.attendance ? ICON[m.attendance] : "·"}</td>,
-                      <td key={`${l.id}-v`} style={{ textAlign: "center", padding: "4px 2px", border: "1px solid #e5e5e5", color: m?.assignment ? ICON_COLOR[m.assignment] : "#ccc", fontWeight: 700, fontSize: 14 }}>{m?.assignment ? ICON[m.assignment] : "·"}</td>,
-                    ]);
+                    return lFields(l).map((field) => {
+                      const v = m?.[field] ?? null;
+                      return <td key={`${l.id}-${field}`} style={{ textAlign: "center", padding: "4px 2px", border: "1px solid #e5e5e5", color: v ? ICON_COLOR[v] : "#ccc", fontWeight: 700, fontSize: 14 }}>{v ? ICON[v] : "·"}</td>;
+                    });
                   })}
                 </tr>
               );
@@ -272,12 +301,22 @@ function ExportWarningList({ students, lessons, marks, maxMissed, maxExcused }: 
 }) {
   const { t, lang } = useLanguage();
   const entries: { name: string; type: "missed" | "excused"; lessons: string[]; expel: boolean }[] = [];
+  function ewlFields(l: Lesson): MarkField[] {
+    const f: MarkField[] = [];
+    if (l.hasAttendance !== false) f.push("attendance");
+    const ac = l.assignmentCount ?? 1;
+    if (ac >= 1) f.push("assignment");
+    if (ac >= 2) f.push("assignment2");
+    if (ac >= 3) f.push("assignment3");
+    return f;
+  }
   for (const s of students) {
     const ml: string[] = [], el: string[] = [];
     for (const l of lessons) {
       const m = marks.get(markKey(l.id, s.id));
-      if (m?.attendance === "missed" || m?.assignment === "missed") ml.push(lessonTitle(l, lang));
-      if (m?.attendance === "excused" || m?.assignment === "excused") el.push(lessonTitle(l, lang));
+      const fields = ewlFields(l);
+      if (fields.some((f) => m?.[f] === "missed")) ml.push(lessonTitle(l, lang));
+      if (fields.some((f) => m?.[f] === "excused")) el.push(lessonTitle(l, lang));
     }
     if (ml.length > 0) entries.push({ name: s.fullName, type: "missed", lessons: ml, expel: ml.length >= maxMissed });
     if (el.length > 0) entries.push({ name: s.fullName, type: "excused", lessons: el, expel: el.length >= maxExcused });
@@ -342,6 +381,12 @@ export function AttendanceTable({
   const [deleteLessonId, setDeleteLessonId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState("");
 
+  // Add lesson dialog
+  const [addOpen, setAddOpen] = useState(false);
+  const [addTitle, setAddTitle] = useState("");
+  const [addHasAttendance, setAddHasAttendance] = useState(true);
+  const [addAssignmentCount, setAddAssignmentCount] = useState(1);
+
   const [exporting, setExporting] = useState(false);
   const [captureMode, setCaptureMode] = useState(false);
   const exportRef = useRef<HTMLDivElement>(null);
@@ -382,7 +427,11 @@ export function AttendanceTable({
 
       const map = new Map<string, MarkRecord>();
       if (Array.isArray(marksRes)) {
-        for (const m of marksRes) map.set(markKey(m.lessonId, m.studentId), m);
+        for (const m of marksRes) map.set(markKey(m.lessonId, m.studentId), {
+          ...m,
+          assignment2: m.assignment2 ?? null,
+          assignment3: m.assignment3 ?? null,
+        });
       }
       setMarks(map);
     } catch {
@@ -396,16 +445,29 @@ export function AttendanceTable({
 
   // ── Add lesson ─────────────────────────────────────────────────────────────
 
+  function openAddLesson() {
+    setAddTitle("");
+    setAddHasAttendance(true);
+    setAddAssignmentCount(1);
+    setAddOpen(true);
+  }
+
   async function addLesson() {
     try {
       const res = await fetch("/api/attendance/lessons", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ batchId }),
+        body: JSON.stringify({
+          batchId,
+          title: addTitle || null,
+          hasAttendance: addHasAttendance,
+          assignmentCount: addAssignmentCount,
+        }),
       });
       if (!res.ok) throw new Error();
       const lesson = await res.json();
       setLessons((prev) => [...prev, lesson]);
+      setAddOpen(false);
     } catch {
       toast({ title: t.attendance.saveError, variant: "destructive" });
     }
@@ -490,6 +552,8 @@ export function AttendanceTable({
         lessonId, studentId,
         attendance: field === "attendance" ? newValue : (current?.attendance ?? null),
         assignment: field === "assignment" ? newValue : (current?.assignment ?? null),
+        assignment2: field === "assignment2" ? newValue : (current?.assignment2 ?? null),
+        assignment3: field === "assignment3" ? newValue : (current?.assignment3 ?? null),
       }),
     })
       .then((r) => r.json())
@@ -544,14 +608,32 @@ export function AttendanceTable({
     target?.focus();
   }
 
+  // ── Per-lesson field list ──────────────────────────────────────────────────
+
+  function lessonFields(l: Lesson): MarkField[] {
+    const fields: MarkField[] = [];
+    if (l.hasAttendance) fields.push("attendance");
+    if (l.assignmentCount >= 1) fields.push("assignment");
+    if (l.assignmentCount >= 2) fields.push("assignment2");
+    if (l.assignmentCount >= 3) fields.push("assignment3");
+    return fields;
+  }
+
+  function fieldLabel(field: MarkField): string {
+    if (field === "attendance") return t.attendance.colAttendance;
+    return t.attendance.colAssignment + (field === "assignment2" ? " 2" : field === "assignment3" ? " 3" : "");
+  }
+
   // ── Per-student rule counts ────────────────────────────────────────────────
 
   function studentStatus(s: Student) {
     let missed = 0, excused = 0;
     for (const l of lessons) {
       const m = marks.get(markKey(l.id, s.id));
-      if (m?.attendance === "missed" || m?.assignment === "missed") missed++;
-      if (m?.attendance === "excused" || m?.assignment === "excused") excused++;
+      for (const f of lessonFields(l)) {
+        if (m?.[f] === "missed") missed++;
+        if (m?.[f] === "excused") excused++;
+      }
     }
     const expel = missed >= maxMissed || excused >= maxExcused;
     const warn = !expel && (missed === maxMissed - 1 || excused === maxExcused - 1);
@@ -613,7 +695,7 @@ export function AttendanceTable({
         </div>
         <div className="flex items-center gap-2">
           {isAdmin && (
-            <Button size="sm" variant="outline" onClick={addLesson}>
+            <Button size="sm" variant="outline" onClick={openAddLesson}>
               <Plus className="mr-1.5 h-3.5 w-3.5" />{t.attendance.addLesson}
             </Button>
           )}
@@ -638,7 +720,7 @@ export function AttendanceTable({
         <div className="flex flex-col items-center justify-center rounded-lg border border-dashed py-16 text-center">
           <p className="text-sm text-muted-foreground">{t.attendance.noLessons}</p>
           {isAdmin && (
-            <Button size="sm" variant="outline" className="mt-4" onClick={addLesson}>
+            <Button size="sm" variant="outline" className="mt-4" onClick={openAddLesson}>
               <Plus className="mr-1.5 h-3.5 w-3.5" />{t.attendance.addLesson}
             </Button>
           )}
@@ -656,29 +738,35 @@ export function AttendanceTable({
                   <th rowSpan={2} className="sticky left-9 z-20 bg-[#4f5d3a] text-white border border-white/20 text-left px-3 py-2" style={{ minWidth: 160 }}>
                     {t.attendance.colName}
                   </th>
-                  {lessons.map((l) => (
-                    <th key={l.id} colSpan={2} className="bg-[#4f5d3a] text-white border border-white/20 text-center px-2 py-2 whitespace-nowrap">
-                      <div className="flex items-center justify-center gap-1">
-                        <span>{lessonTitle(l, lang)}</span>
-                        {isAdmin && (
-                          <div className="flex gap-0.5 ml-1">
-                            <button type="button" className="rounded p-0.5 hover:bg-white/20 transition-colors" onClick={() => { setEditLesson(l); setEditTitle(l.title ?? ""); }}>
-                              <Pencil className="h-3 w-3" />
-                            </button>
-                            <button type="button" className="rounded p-0.5 hover:bg-white/20 transition-colors text-red-300" onClick={() => setDeleteLessonId(l.id)}>
-                              <Trash2 className="h-3 w-3" />
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </th>
-                  ))}
+                  {lessons.map((l) => {
+                    const cols = lessonFields(l).length;
+                    return (
+                      <th key={l.id} colSpan={cols || 1} className="bg-[#4f5d3a] text-white border border-white/20 text-center px-2 py-2 whitespace-nowrap">
+                        <div className="flex items-center justify-center gap-1">
+                          <span>{lessonTitle(l, lang)}</span>
+                          {isAdmin && (
+                            <div className="flex gap-0.5 ml-1">
+                              <button type="button" className="rounded p-0.5 hover:bg-white/20 transition-colors" onClick={() => { setEditLesson(l); setEditTitle(l.title ?? ""); }}>
+                                <Pencil className="h-3 w-3" />
+                              </button>
+                              <button type="button" className="rounded p-0.5 hover:bg-white/20 transition-colors text-red-300" onClick={() => setDeleteLessonId(l.id)}>
+                                <Trash2 className="h-3 w-3" />
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </th>
+                    );
+                  })}
                 </tr>
                 <tr>
-                  {lessons.map((l) => ([
-                    <th key={`${l.id}-a`} className="bg-[#4f5d3a] text-white border border-white/20 text-center px-1 py-1 text-xs font-normal" style={{ minWidth: 40 }}>{t.attendance.colAttendance}</th>,
-                    <th key={`${l.id}-v`} className="bg-[#4f5d3a] text-white border border-white/20 text-center px-1 py-1 text-xs font-normal" style={{ minWidth: 40 }}>{t.attendance.colAssignment}</th>,
-                  ]))}
+                  {lessons.map((l) =>
+                    lessonFields(l).map((field) => (
+                      <th key={`${l.id}-${field}`} className="bg-[#4f5d3a] text-white border border-white/20 text-center px-1 py-1 text-xs font-normal" style={{ minWidth: 40 }}>
+                        {fieldLabel(field)}
+                      </th>
+                    ))
+                  )}
                 </tr>
               </thead>
               <tbody>
@@ -706,28 +794,19 @@ export function AttendanceTable({
                       </td>
                       {lessons.map((l, li) => {
                         const m = marks.get(markKey(l.id, s.id));
-                        return ([
+                        const fields = lessonFields(l);
+                        return fields.map((field, fi) => (
                           <MarkCell
-                            key={`${l.id}-${s.id}-a`}
-                            value={m?.attendance ?? null}
+                            key={`${l.id}-${s.id}-${field}`}
+                            value={m?.[field] ?? null}
                             isAdmin={isAdmin}
-                            pending={pendingCells.has(`${markKey(l.id, s.id)}-attendance`)}
-                            onClick={() => cycleMark(l.id, s.id, "attendance")}
-                            onKeyDown={(e) => handleCellKeyDown(e, l.id, s.id, "attendance", li, si)}
-                            tabIndex={si * lessons.length * 2 + li * 2}
-                            dataCell={`${l.id}-${s.id}-attendance`}
-                          />,
-                          <MarkCell
-                            key={`${l.id}-${s.id}-v`}
-                            value={m?.assignment ?? null}
-                            isAdmin={isAdmin}
-                            pending={pendingCells.has(`${markKey(l.id, s.id)}-assignment`)}
-                            onClick={() => cycleMark(l.id, s.id, "assignment")}
-                            onKeyDown={(e) => handleCellKeyDown(e, l.id, s.id, "assignment", li, si)}
-                            tabIndex={si * lessons.length * 2 + li * 2 + 1}
-                            dataCell={`${l.id}-${s.id}-assignment`}
-                          />,
-                        ]);
+                            pending={pendingCells.has(`${markKey(l.id, s.id)}-${field}`)}
+                            onClick={() => cycleMark(l.id, s.id, field)}
+                            onKeyDown={(e) => handleCellKeyDown(e, l.id, s.id, field, li, si)}
+                            tabIndex={si * lessons.length * 4 + li * 4 + fi}
+                            dataCell={`${l.id}-${s.id}-${field}`}
+                          />
+                        ));
                       })}
                     </tr>
                   );
@@ -817,6 +896,54 @@ export function AttendanceTable({
           <DialogFooter>
             <Button variant="outline" onClick={() => setMarkDialog(null)}>{t.attendance.cancel}</Button>
             <Button onClick={applyMark}>{t.attendance.save}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Add lesson dialog */}
+      <Dialog open={addOpen} onOpenChange={(o) => !o && setAddOpen(false)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader><DialogTitle>{t.attendance.addLesson}</DialogTitle></DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label htmlFor="add-lesson-title">{t.attendance.lessonTitle}</Label>
+              <Input
+                id="add-lesson-title"
+                value={addTitle}
+                onChange={(e) => setAddTitle(e.target.value)}
+                placeholder={t.attendance.lessonDefault(lessons.length + 1)}
+              />
+            </div>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setAddHasAttendance((v) => !v)}
+                className={`flex h-6 w-11 items-center rounded-full transition-colors ${addHasAttendance ? "bg-primary" : "bg-muted"}`}
+              >
+                <span className={`mx-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${addHasAttendance ? "translate-x-5" : "translate-x-0"}`} />
+              </button>
+              <Label className="cursor-pointer" onClick={() => setAddHasAttendance((v) => !v)}>{t.attendance.colAttendance}</Label>
+            </div>
+            <div className="space-y-2">
+              <Label>{t.attendance.colAssignment}</Label>
+              <div className="flex gap-2">
+                {[0, 1, 2, 3].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => setAddAssignmentCount(n)}
+                    className={`flex-1 rounded-md border py-2 text-sm font-medium transition-colors ${addAssignmentCount === n ? "bg-primary text-primary-foreground border-primary" : "bg-background border-border hover:bg-muted"}`}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground">0 — {t.attendance.colAssignment.toLowerCase()} yo&apos;q</p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAddOpen(false)}>{t.attendance.cancel}</Button>
+            <Button onClick={addLesson} disabled={!addHasAttendance && addAssignmentCount === 0}>{t.attendance.save}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

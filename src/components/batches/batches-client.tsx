@@ -43,8 +43,6 @@ export function BatchesClient() {
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
 
   useEffect(() => {
     Promise.all([
@@ -126,8 +124,6 @@ export function BatchesClient() {
   const filteredBatches = batches.filter((b) => {
     if (search && !b.name.toLowerCase().includes(search.toLowerCase())) return false;
     if (statusFilter !== "all" && b.status !== statusFilter) return false;
-    if (dateFrom && b.startDate < dateFrom) return false;
-    if (dateTo && b.startDate > dateTo) return false;
     return true;
   });
 
@@ -157,26 +153,9 @@ export function BatchesClient() {
           <SelectContent>
             <SelectItem value="all">{t.batches.allStatuses}</SelectItem>
             <SelectItem value="ACTIVE">{t.common.active}</SelectItem>
-            <SelectItem value="CLOSED">{t.batches.closeBatch}</SelectItem>
+            <SelectItem value="CLOSED">{t.batches.closedBatches}</SelectItem>
           </SelectContent>
         </Select>
-        <div className="flex items-center gap-2">
-          <Input
-            type="date"
-            className="w-36"
-            value={dateFrom}
-            onChange={(e) => setDateFrom(e.target.value)}
-            title={t.batches.startDate}
-          />
-          <span className="text-muted-foreground text-sm">—</span>
-          <Input
-            type="date"
-            className="w-36"
-            value={dateTo}
-            onChange={(e) => setDateTo(e.target.value)}
-            title={t.batches.endDate}
-          />
-        </div>
       </div>
 
       {filteredBatches.length === 0 ? (
@@ -195,7 +174,7 @@ export function BatchesClient() {
                     <div className="flex items-start justify-between gap-2">
                       <CardTitle className="text-base pr-8">{batch.name}</CardTitle>
                       <Badge variant={batch.status === "ACTIVE" ? "default" : "secondary"}>
-                        {batch.status === "ACTIVE" ? t.common.active : t.batches.closeBatch}
+                        {batch.status === "ACTIVE" ? t.common.active : t.batches.closedBatches}
                       </Badge>
                     </div>
                   </CardHeader>

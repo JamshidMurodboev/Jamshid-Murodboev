@@ -85,14 +85,14 @@ export function PaymentsClient() {
 
   useEffect(() => {
     const pkgs = Array.from(
-      new Map(rows.filter((r) => r.student.package).map((r) => [r.student.package!.id, r.student.package!])).values()
+      new Map(rows.filter((r) => r.student.package).map((r) => [r.student.package!.name, r.student.package!])).values()
     );
     setAllPackages(pkgs);
   }, [rows]);
 
   const filteredRows = rows.filter((r) => {
     if (batchFilter !== "all" && r.student.batch.id !== batchFilter) return false;
-    if (packageFilter !== "all" && r.student.package?.id !== packageFilter) return false;
+    if (packageFilter !== "all" && r.student.package?.name !== packageFilter) return false;
     return true;
   });
 
@@ -165,7 +165,7 @@ export function PaymentsClient() {
               <SelectContent>
                 <SelectItem value="all">{t.students.package}: {t.common.all}</SelectItem>
                 {allPackages.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+                  <SelectItem key={p.name} value={p.name}>{p.name}</SelectItem>
                 ))}
               </SelectContent>
             </Select>

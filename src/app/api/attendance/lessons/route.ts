@@ -22,7 +22,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const session = await requireAdmin();
-    const { batchId } = await req.json();
+    const { batchId, title, hasAttendance, assignmentCount } = await req.json();
     if (!batchId) return NextResponse.json({ error: "batchId required" }, { status: 400 });
 
     const existing = await db.lesson.findMany({ where: { batchId }, orderBy: { order: "asc" } });
@@ -33,8 +33,10 @@ export async function POST(req: Request) {
       data: {
         batchId,
         number: nextNumber,
-        title: null,
+        title: title ?? null,
         order: nextOrder,
+        hasAttendance: hasAttendance !== false,
+        assignmentCount: typeof assignmentCount === "number" ? Math.max(0, Math.min(3, assignmentCount)) : 1,
       },
     });
     void session;

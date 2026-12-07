@@ -50,7 +50,7 @@ export function AttendanceClient({ isAdmin, initialBatchId }: AttendanceClientPr
           >
             {batches.map((b) => (
               <option key={b.id} value={b.id}>
-                {b.name} {b.status === "CLOSED" ? `(${t.batches.closeBatch.toLowerCase()})` : ""}
+                {b.name} {b.status === "CLOSED" ? `(${t.batches.closedBatches.toLowerCase()})` : ""}
               </option>
             ))}
           </select>
