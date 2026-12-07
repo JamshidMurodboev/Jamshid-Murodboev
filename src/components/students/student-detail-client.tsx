@@ -138,9 +138,9 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
           packageId: fd.get("packageId") || null,
           discountTypeId: fd.get("discountTypeId") || null,
           progressStageId: fd.get("progressStageId") || null,
-          priceCharged: editPriceCurrency === "TL" ? (fd.get("priceChargedUZS") || null) : (fd.get("priceCharged") || null),
+          priceCharged: (editPriceCurrency === "TL" || editPriceCurrency === "USD") ? (fd.get("priceChargedUZS") || null) : (fd.get("priceCharged") || null),
           priceCurrency: editPriceCurrency,
-          priceOriginalAmount: editPriceCurrency === "TL" ? (fd.get("priceCharged") || null) : null,
+          priceOriginalAmount: (editPriceCurrency === "TL" || editPriceCurrency === "USD") ? (fd.get("priceCharged") || null) : null,
           finalResult: fd.get("finalResult"),
           notes: fd.get("notes") || null,
           paymentDueDate: editPaymentDueDate || null,
@@ -417,8 +417,8 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
             <Row label={t.students.discountType} value={student.discountType?.name} />
             <Row label={t.students.price} value={
               student.priceCharged
-                ? student.priceCurrency === "TL"
-                  ? `${student.priceOriginalAmount?.toLocaleString()} TL ≈ ${formatCurrency(student.priceCharged)}`
+                ? (student.priceCurrency === "TL" || student.priceCurrency === "USD")
+                  ? `${student.priceOriginalAmount?.toLocaleString()} ${student.priceCurrency} ≈ ${formatCurrency(student.priceCharged)}`
                   : formatCurrency(student.priceCharged)
                 : undefined
             } />
@@ -799,16 +799,17 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
                     <SelectContent>
                       <SelectItem value="UZS">{t.students.uzs}</SelectItem>
                       <SelectItem value="TL">{t.students.tl}</SelectItem>
+                      <SelectItem value="USD">{t.students.usd}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="edit-price">{editPriceCurrency === "TL" ? t.students.tl : t.students.price}</Label>
+                  <Label htmlFor="edit-price">{editPriceCurrency === "TL" ? t.students.tl : editPriceCurrency === "USD" ? t.students.usd : t.students.price}</Label>
                   <Input id="edit-price" name="priceCharged" type="number" min={0}
-                    defaultValue={editPriceCurrency === "TL" ? (student.priceOriginalAmount ?? "") : (student.priceCharged ?? "")} />
+                    defaultValue={(editPriceCurrency === "TL" || editPriceCurrency === "USD") ? (student.priceOriginalAmount ?? "") : (student.priceCharged ?? "")} />
                 </div>
               </div>
-              {editPriceCurrency === "TL" && (
+              {(editPriceCurrency === "TL" || editPriceCurrency === "USD") && (
                 <div className="space-y-2">
                   <Label htmlFor="edit-priceUZS">{t.students.uzsEquivalent}</Label>
                   <Input id="edit-priceUZS" name="priceChargedUZS" type="number" min={0}

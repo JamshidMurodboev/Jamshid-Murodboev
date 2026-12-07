@@ -945,7 +945,7 @@ export function AttendanceTable({
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setAddOpen(false)}>{t.attendance.cancel}</Button>
-            <Button onClick={addLesson} disabled={!addHasAttendance && addAssignmentCount === 0}>{t.attendance.save}</Button>
+            <Button onClick={addLesson}>{t.attendance.save}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -148,9 +148,9 @@ export function StudentsClient() {
           packageId: fd.get("packageId") || null,
           major: fd.get("major") || null,
           degree: fd.get("degree") || null,
-          priceCharged: priceCurrency === "TL" ? (fd.get("priceChargedUZS") || null) : (fd.get("priceCharged") || null),
+          priceCharged: (priceCurrency === "TL" || priceCurrency === "USD") ? (fd.get("priceChargedUZS") || null) : (fd.get("priceCharged") || null),
           priceCurrency,
-          priceOriginalAmount: priceCurrency === "TL" ? (fd.get("priceCharged") || null) : null,
+          priceOriginalAmount: (priceCurrency === "TL" || priceCurrency === "USD") ? (fd.get("priceCharged") || null) : null,
           discountTypeId: fd.get("discountTypeId") || null,
           progressStageId: fd.get("progressStageId") || null,
           notes: fd.get("notes") || null,
@@ -592,15 +592,16 @@ export function StudentsClient() {
                     <SelectContent>
                       <SelectItem value="UZS">{t.students.uzs}</SelectItem>
                       <SelectItem value="TL">{t.students.tl}</SelectItem>
+                      <SelectItem value="USD">{t.students.usd}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="priceCharged">{priceCurrency === "TL" ? t.students.tl : t.students.price}</Label>
+                  <Label htmlFor="priceCharged">{priceCurrency === "TL" ? t.students.tl : priceCurrency === "USD" ? t.students.usd : t.students.price}</Label>
                   <Input id="priceCharged" name="priceCharged" type="number" min={0} />
                 </div>
               </div>
-              {priceCurrency === "TL" && (
+              {(priceCurrency === "TL" || priceCurrency === "USD") && (
                 <div className="space-y-2">
                   <Label htmlFor="priceChargedUZS">{t.students.uzsEquivalent}</Label>
                   <Input id="priceChargedUZS" name="priceChargedUZS" type="number" min={0} />
