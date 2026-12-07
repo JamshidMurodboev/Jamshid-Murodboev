@@ -535,6 +535,8 @@ export function AttendanceTable({
           lessonId, studentId,
           attendance: existing?.attendance ?? null,
           assignment: existing?.assignment ?? null,
+          assignment2: existing?.assignment2 ?? null,
+          assignment3: existing?.assignment3 ?? null,
           ...existing,
           [field]: newValue,
         });
