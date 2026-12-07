@@ -74,6 +74,7 @@ export function StudentsClient() {
   const [formBatchId, setFormBatchId] = useState("");
   const [priceCurrency, setPriceCurrency] = useState("UZS");
   const [paidInFull, setPaidInFull] = useState(false);
+  const [packageFilter, setPackageFilter] = useState("all");
 
   // Bulk action state
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -157,6 +158,7 @@ export function StudentsClient() {
           paidInFull,
           paymentDate: paidInFull ? (fd.get("paymentDate") || null) : null,
           paymentNotes: paidInFull ? (fd.get("paymentNotes") || null) : null,
+          paymentDueDate: !paidInFull ? (fd.get("paymentDueDate") || null) : null,
         }),
       });
       if (!res.ok) throw new Error("Failed");
@@ -265,9 +267,14 @@ export function StudentsClient() {
 
   const balance = (s: Student) => s.payments.reduce((sum, p) => sum + (p.amountDue - p.amountPaid), 0);
 
+  const allPackages = Array.from(
+    new Map(students.filter((s) => s.package).map((s) => [s.package!.id, s.package!])).values()
+  );
+
   const displayedStudents = students.filter((s) => {
-    if (balanceFilter === "withBalance") return balance(s) > 0;
-    if (balanceFilter === "noBalance") return balance(s) <= 0;
+    if (balanceFilter === "withBalance" && balance(s) <= 0) return false;
+    if (balanceFilter === "noBalance" && balance(s) > 0) return false;
+    if (packageFilter !== "all" && s.package?.id !== packageFilter) return false;
     return true;
   });
 
@@ -341,6 +348,17 @@ export function StudentsClient() {
             <SelectItem value="all">{t.students.balanceStatus}</SelectItem>
             <SelectItem value="withBalance">{t.students.withBalance}</SelectItem>
             <SelectItem value="noBalance">{t.students.noBalance}</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select value={packageFilter} onValueChange={setPackageFilter}>
+          <SelectTrigger className="w-44">
+            <SelectValue placeholder={t.students.package} />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{t.students.package}</SelectItem>
+            {allPackages.map((p) => (
+              <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+            ))}
           </SelectContent>
         </Select>
         <div className="flex rounded-md border overflow-hidden">
@@ -589,6 +607,12 @@ export function StudentsClient() {
                 </div>
               )}
             </div>
+            {!paidInFull && (
+              <div className="space-y-2">
+                <Label htmlFor="paymentDueDate">{t.payments.finalDueDate ?? "To'lov muddati"}</Label>
+                <Input id="paymentDueDate" name="paymentDueDate" type="date" />
+              </div>
+            )}
             <div className="space-y-2">
               <Label>{t.students.discountType}</Label>
               <Select name="discountTypeId">

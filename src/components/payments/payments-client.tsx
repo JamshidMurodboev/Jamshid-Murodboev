@@ -57,11 +57,18 @@ function discountLabel(student: StudentInfo): string {
   return parts.join(" · ");
 }
 
+interface Batch { id: string; name: string }
+interface AllPackage { id: string; name: string }
+
 export function PaymentsClient() {
   const { t } = useLanguage();
   const [rows, setRows] = useState<PaymentRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState("all");
+  const [batchFilter, setBatchFilter] = useState("all");
+  const [packageFilter, setPackageFilter] = useState("all");
+  const [batches, setBatches] = useState<Batch[]>([]);
+  const [allPackages, setAllPackages] = useState<AllPackage[]>([]);
 
   useEffect(() => {
     setLoading(true);
@@ -72,8 +79,25 @@ export function PaymentsClient() {
       .finally(() => setLoading(false));
   }, [status]);
 
-  const paymentRows = rows.filter((r) => r.type === "payment");
-  const freeRows = rows.filter((r) => r.type === "free");
+  useEffect(() => {
+    fetch("/api/batches").then((r) => r.json()).then(setBatches);
+  }, []);
+
+  useEffect(() => {
+    const pkgs = Array.from(
+      new Map(rows.filter((r) => r.student.package).map((r) => [r.student.package!.id, r.student.package!])).values()
+    );
+    setAllPackages(pkgs);
+  }, [rows]);
+
+  const filteredRows = rows.filter((r) => {
+    if (batchFilter !== "all" && r.student.batch.id !== batchFilter) return false;
+    if (packageFilter !== "all" && r.student.package?.id !== packageFilter) return false;
+    return true;
+  });
+
+  const paymentRows = filteredRows.filter((r) => r.type === "payment");
+  const freeRows = filteredRows.filter((r) => r.type === "free");
   const overdue = paymentRows.filter((p) => p.status === "OVERDUE");
   const paid = paymentRows.filter((p) => p.status === "PAID");
   const pending = paymentRows.filter((p) => p.status === "PENDING");
@@ -81,7 +105,7 @@ export function PaymentsClient() {
   const totalPaid = paymentRows.reduce((s, p) => s + p.amountPaid, 0);
 
   function toExportRows() {
-    return rows.map((p) => ({
+    return filteredRows.map((p) => ({
       Student: p.student.fullName,
       Batch: p.student.batch.name,
       Package: p.student.package?.name ?? "",
@@ -109,9 +133,9 @@ export function PaymentsClient() {
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <h1 className="text-2xl font-bold">{t.payments.title}</h1>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <Select value={status} onValueChange={setStatus}>
-            <SelectTrigger className="w-40">
+            <SelectTrigger className="w-36">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -122,6 +146,30 @@ export function PaymentsClient() {
               <SelectItem value="FREE">{t.payments.free}</SelectItem>
             </SelectContent>
           </Select>
+          <Select value={batchFilter} onValueChange={setBatchFilter}>
+            <SelectTrigger className="w-36">
+              <SelectValue placeholder={t.batches.title} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{t.batches.title}: {t.common.all}</SelectItem>
+              {batches.map((b) => (
+                <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {allPackages.length > 0 && (
+            <Select value={packageFilter} onValueChange={setPackageFilter}>
+              <SelectTrigger className="w-36">
+                <SelectValue placeholder={t.students.package} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{t.students.package}: {t.common.all}</SelectItem>
+                {allPackages.map((p) => (
+                  <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" size="sm" disabled={rows.length === 0}>
@@ -190,7 +238,7 @@ export function PaymentsClient() {
 
       {loading ? (
         <PaymentsSkeleton />
-      ) : rows.length === 0 ? (
+      ) : filteredRows.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-lg border border-dashed py-16 text-center">
           <div className="flex h-14 w-14 items-center justify-center rounded-full bg-muted">
             <CreditCard className="h-6 w-6 text-muted-foreground" />
@@ -218,7 +266,7 @@ export function PaymentsClient() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rows.map((p) => {
+              {filteredRows.map((p) => {
                 const balance = p.amountDue - p.amountPaid;
                 const discount = discountLabel(p.student);
                 const isFree = p.type === "free";

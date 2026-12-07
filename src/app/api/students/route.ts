@@ -80,20 +80,34 @@ export async function POST(req: Request) {
         },
       });
 
-      if (data.paidInFull && priceCharged && priceCharged > 0 && data.paymentDate) {
-        const pd = new Date(data.paymentDate);
-        await tx.payment.create({
-          data: {
-            studentId: s.id,
-            amountDue: priceCharged,
-            amountPaid: priceCharged,
-            dueDate: pd,
-            paidDate: pd,
-            status: "PAID",
-            notes: data.paymentNotes ?? null,
-          },
-        });
-        // Re-fetch with the new payment included
+      if (priceCharged && priceCharged > 0) {
+        if (data.paidInFull && data.paymentDate) {
+          const pd = new Date(data.paymentDate);
+          await tx.payment.create({
+            data: {
+              studentId: s.id,
+              amountDue: priceCharged,
+              amountPaid: priceCharged,
+              dueDate: pd,
+              paidDate: pd,
+              status: "PAID",
+              notes: data.paymentNotes ?? null,
+            },
+          });
+        } else if (!data.paidInFull && data.paymentDueDate) {
+          const dueDate = new Date(data.paymentDueDate);
+          const { computeStatus } = await import("@/lib/payment-utils");
+          await tx.payment.create({
+            data: {
+              studentId: s.id,
+              amountDue: priceCharged,
+              amountPaid: 0,
+              dueDate,
+              status: computeStatus(priceCharged, 0, dueDate),
+              notes: null,
+            },
+          });
+        }
         return tx.student.findUniqueOrThrow({
           where: { id: s.id },
           include: {

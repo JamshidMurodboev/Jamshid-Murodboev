@@ -35,46 +35,92 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     const { id } = await params;
     const data = await req.json();
 
-    const student = await db.student.update({
-      where: { id },
-      data: {
-        fullName: data.fullName,
-        dob: data.dob !== undefined ? (data.dob ? new Date(data.dob) : null) : undefined,
-        phone: data.phone,
-        batchId: data.batchId,
-        packageId: data.packageId ?? null,
-        joiningDate: data.joiningDate ? new Date(data.joiningDate) : undefined,
-        major: data.major,
-        degree: data.degree ?? null,
-        priceCharged: data.priceCharged !== undefined ? (data.priceCharged ? parseFloat(data.priceCharged) : null) : undefined,
-        priceCurrency: data.priceCurrency ?? undefined,
-        priceOriginalAmount: data.priceOriginalAmount !== undefined ? (data.priceOriginalAmount ? parseFloat(data.priceOriginalAmount) : null) : undefined,
-        discountTypeId: data.discountTypeId ?? null,
-        progressStageId: data.progressStageId ?? null,
-        finalResult: data.finalResult,
-        documentLinks: data.documentLinks,
-        notes: data.notes,
-        archived: data.archived,
-        updatedById: session.userId,
-        ...(data.scholarshipIds !== undefined && {
-          scholarships: {
-            deleteMany: {},
-            create: data.scholarshipIds.map((sid: string) => ({ scholarshipId: sid })),
-          },
-        }),
-      },
-      include: {
-        batch: { select: { id: true, name: true } },
-        package: true,
-        progressStage: true,
-        discountType: true,
-        scholarships: { include: { scholarship: true } },
-        payments: {
-          orderBy: { dueDate: "asc" },
-          include: { installments: { orderBy: { paidDate: "asc" } } },
+    const newPrice = data.priceCharged !== undefined ? (data.priceCharged ? parseFloat(data.priceCharged) : null) : undefined;
+
+    const student = await db.$transaction(async (tx) => {
+      const s = await tx.student.update({
+        where: { id },
+        data: {
+          fullName: data.fullName,
+          dob: data.dob !== undefined ? (data.dob ? new Date(data.dob) : null) : undefined,
+          phone: data.phone,
+          batchId: data.batchId,
+          packageId: data.packageId ?? null,
+          joiningDate: data.joiningDate ? new Date(data.joiningDate) : undefined,
+          major: data.major,
+          degree: data.degree ?? null,
+          priceCharged: newPrice,
+          priceCurrency: data.priceCurrency ?? undefined,
+          priceOriginalAmount: data.priceOriginalAmount !== undefined ? (data.priceOriginalAmount ? parseFloat(data.priceOriginalAmount) : null) : undefined,
+          discountTypeId: data.discountTypeId ?? null,
+          progressStageId: data.progressStageId ?? null,
+          finalResult: data.finalResult,
+          notes: data.notes,
+          archived: data.archived,
+          updatedById: session.userId,
+          ...(data.scholarshipIds !== undefined && {
+            scholarships: {
+              deleteMany: {},
+              create: data.scholarshipIds.map((sid: string) => ({ scholarshipId: sid })),
+            },
+          }),
         },
-      },
+        include: {
+          batch: { select: { id: true, name: true } },
+          package: true,
+          progressStage: true,
+          discountType: true,
+          scholarships: { include: { scholarship: true } },
+          payments: {
+            orderBy: { dueDate: "asc" },
+            include: { installments: { orderBy: { paidDate: "asc" } } },
+          },
+        },
+      });
+
+      // Sync first payment's amountDue when price changes
+      if (newPrice !== undefined && newPrice !== null && newPrice > 0) {
+        const { computeStatus } = await import("@/lib/payment-utils");
+        if (s.payments.length > 0) {
+          const first = s.payments[0];
+          await tx.payment.update({
+            where: { id: first.id },
+            data: {
+              amountDue: newPrice,
+              status: computeStatus(newPrice, first.amountPaid, first.dueDate),
+            },
+          });
+        } else if (data.paymentDueDate) {
+          const dueDate = new Date(data.paymentDueDate);
+          await tx.payment.create({
+            data: {
+              studentId: id,
+              amountDue: newPrice,
+              amountPaid: 0,
+              dueDate,
+              status: computeStatus(newPrice, 0, dueDate),
+              notes: null,
+            },
+          });
+        }
+      }
+
+      return tx.student.findUniqueOrThrow({
+        where: { id },
+        include: {
+          batch: { select: { id: true, name: true } },
+          package: true,
+          progressStage: true,
+          discountType: true,
+          scholarships: { include: { scholarship: true } },
+          payments: {
+            orderBy: { dueDate: "asc" },
+            include: { installments: { orderBy: { paidDate: "asc" } } },
+          },
+        },
+      });
     });
+
     return NextResponse.json(student);
   } catch (err) {
     console.error(err);

@@ -78,6 +78,11 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
   const [instAmount, setInstAmount] = useState("");
   const [instDate, setInstDate] = useState("");
   const [instNotes, setInstNotes] = useState("");
+  const [editInstId, setEditInstId] = useState<string | null>(null);
+  const [editInstAmount, setEditInstAmount] = useState("");
+  const [editInstDate, setEditInstDate] = useState("");
+  const [editInstNotes, setEditInstNotes] = useState("");
+  const [editPaymentDueDate, setEditPaymentDueDate] = useState("");
 
   interface InstRow { amount: string; paidDate: string; notes: string }
   const emptyInstRow = (): InstRow => ({ amount: "", paidDate: "", notes: "" });
@@ -120,7 +125,6 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
     setSaving(true);
     const fd = new FormData(e.currentTarget);
     const scholarshipIds = Array.from(fd.getAll("scholarshipIds")) as string[];
-    const docLinks = (fd.get("documentLinks") as string).split("\n").map((l) => l.trim()).filter(Boolean);
     try {
       await fetch(`/api/students/${studentId}`, {
         method: "PATCH",
@@ -139,7 +143,7 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
           priceOriginalAmount: editPriceCurrency === "TL" ? (fd.get("priceCharged") || null) : null,
           finalResult: fd.get("finalResult"),
           notes: fd.get("notes") || null,
-          documentLinks: docLinks,
+          paymentDueDate: editPaymentDueDate || null,
           scholarshipIds,
         }),
       });
@@ -222,6 +226,25 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
     toast({ title: t.common.deleted });
   }
 
+  async function saveEditInstallment(paymentId: string) {
+    if (!editInstId) return;
+    setSaving(true);
+    try {
+      await fetch(`/api/payments/${paymentId}/installments/${editInstId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amount: editInstAmount, paidDate: editInstDate, notes: editInstNotes }),
+      });
+      await loadStudent();
+      setEditInstId(null);
+      toast({ title: t.common.updated });
+    } catch {
+      toast({ title: t.common.error, variant: "destructive" });
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function updatePayment(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!editingPayment) return;
@@ -265,6 +288,7 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
   function openEditDialog() {
     if (student) {
       setEditPriceCurrency(student.priceCurrency ?? "UZS");
+      setEditPaymentDueDate(student.payments[0]?.dueDate?.slice(0, 10) ?? "");
       fetch(`/api/batches/${student.batch.id}`)
         .then((r) => r.json())
         .then((b) => setPackages(b.packages ?? []));
@@ -403,21 +427,11 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
         </Card>
 
         <Card>
-          <CardHeader><CardTitle className="text-base">{t.batches.documents}</CardTitle></CardHeader>
-          <CardContent>
-            {student.documentLinks.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t.batches.noDocuments}</p>
-            ) : (
-              <ul className="space-y-1">
-                {student.documentLinks.map((link, i) => (
-                  <li key={i}>
-                    <a href={link} target="_blank" rel="noopener noreferrer"
-                      className="text-sm text-primary underline truncate block max-w-xs"
-                    >{link}</a>
-                  </li>
-                ))}
-              </ul>
-            )}
+          <CardHeader><CardTitle className="text-base">{t.payments.title}</CardTitle></CardHeader>
+          <CardContent className="space-y-2 text-sm">
+            <Row label={t.payments.amountDue} value={totalDue > 0 ? formatCurrency(totalDue) : undefined} />
+            <Row label={t.payments.paid} value={totalPaid > 0 ? formatCurrency(totalPaid) : undefined} />
+            {totalDue > 0 && <Row label={t.students.balance} value={formatCurrency(totalDue - totalPaid)} />}
           </CardContent>
         </Card>
       </div>
@@ -522,28 +536,56 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
                             <tbody>
                               {p.installments.map((inst) => (
                                 <tr key={inst.id} className="border-b last:border-0">
-                                  <td className="py-1.5">{formatDate(inst.paidDate)}</td>
-                                  <td className="py-1.5 text-green-600 dark:text-green-400">{formatCurrency(inst.amount)}</td>
-                                  <td className="py-1.5 text-muted-foreground">{inst.notes ?? "—"}</td>
-                                  <td className="py-1.5">
-                                    <AlertDialog>
-                                      <AlertDialogTrigger asChild>
-                                        <Button size="icon" variant="ghost" className="h-6 w-6 text-destructive">
-                                          <Trash2 className="h-3 w-3" />
-                                        </Button>
-                                      </AlertDialogTrigger>
-                                      <AlertDialogContent>
-                                        <AlertDialogHeader>
-                                          <AlertDialogTitle>{t.payments.deletePayment}</AlertDialogTitle>
-                                          <AlertDialogDescription>{t.payments.deleteConfirm}</AlertDialogDescription>
-                                        </AlertDialogHeader>
-                                        <AlertDialogFooter>
-                                          <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
-                                          <AlertDialogAction onClick={() => deleteInstallment(p.id, inst.id)}>{t.common.delete}</AlertDialogAction>
-                                        </AlertDialogFooter>
-                                      </AlertDialogContent>
-                                    </AlertDialog>
-                                  </td>
+                                  {editInstId === inst.id ? (
+                                    <>
+                                      <td className="py-1.5 pr-1">
+                                        <Input type="date" className="h-7 text-xs" value={editInstDate} onChange={(e) => setEditInstDate(e.target.value)} />
+                                      </td>
+                                      <td className="py-1.5 pr-1">
+                                        <Input type="number" className="h-7 text-xs w-28" value={editInstAmount} onChange={(e) => setEditInstAmount(e.target.value)} />
+                                      </td>
+                                      <td className="py-1.5 pr-1">
+                                        <Input className="h-7 text-xs" value={editInstNotes} onChange={(e) => setEditInstNotes(e.target.value)} placeholder={t.common.notes} />
+                                      </td>
+                                      <td className="py-1.5">
+                                        <div className="flex gap-1">
+                                          <Button size="sm" className="h-6 px-2 text-xs" onClick={() => saveEditInstallment(p.id)} disabled={saving}>{t.common.save}</Button>
+                                          <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => setEditInstId(null)}>{t.common.cancel}</Button>
+                                        </div>
+                                      </td>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <td className="py-1.5">{formatDate(inst.paidDate)}</td>
+                                      <td className="py-1.5 text-green-600 dark:text-green-400">{formatCurrency(inst.amount)}</td>
+                                      <td className="py-1.5 text-muted-foreground">{inst.notes ?? "—"}</td>
+                                      <td className="py-1.5">
+                                        <div className="flex gap-0.5">
+                                          <Button size="icon" variant="ghost" className="h-6 w-6"
+                                            onClick={() => { setEditInstId(inst.id); setEditInstAmount(String(inst.amount)); setEditInstDate(inst.paidDate.slice(0, 10)); setEditInstNotes(inst.notes ?? ""); }}>
+                                            <Pencil className="h-3 w-3" />
+                                          </Button>
+                                          <AlertDialog>
+                                            <AlertDialogTrigger asChild>
+                                              <Button size="icon" variant="ghost" className="h-6 w-6 text-destructive">
+                                                <Trash2 className="h-3 w-3" />
+                                              </Button>
+                                            </AlertDialogTrigger>
+                                            <AlertDialogContent>
+                                              <AlertDialogHeader>
+                                                <AlertDialogTitle>{t.payments.deletePayment}</AlertDialogTitle>
+                                                <AlertDialogDescription>{t.payments.deleteConfirm}</AlertDialogDescription>
+                                              </AlertDialogHeader>
+                                              <AlertDialogFooter>
+                                                <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
+                                                <AlertDialogAction onClick={() => deleteInstallment(p.id, inst.id)}>{t.common.delete}</AlertDialogAction>
+                                              </AlertDialogFooter>
+                                            </AlertDialogContent>
+                                          </AlertDialog>
+                                        </div>
+                                      </td>
+                                    </>
+                                  )}
                                 </tr>
                               ))}
                             </tbody>
@@ -577,6 +619,20 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
               <Input id="dueDate" name="dueDate" type="date" required
                 defaultValue={editingPayment?.dueDate?.slice(0, 10)} />
             </div>
+
+            {/* Installments shown in edit mode (read-only list; use the + Pay button to add) */}
+            {editingPayment && editingPayment.installments.length > 0 && (
+              <div className="space-y-2 pt-2 border-t">
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{t.payments.partialPayments ?? "Qisman to'lovlar"}</p>
+                {editingPayment.installments.map((inst) => (
+                  <div key={inst.id} className="flex items-center gap-2 text-sm">
+                    <span className="w-28 text-muted-foreground">{formatDate(inst.paidDate)}</span>
+                    <span className="font-medium text-green-600 dark:text-green-400">{formatCurrency(inst.amount)}</span>
+                    {inst.notes && <span className="text-muted-foreground text-xs">· {inst.notes}</span>}
+                  </div>
+                ))}
+              </div>
+            )}
 
             {/* Installment rows — only shown when adding new */}
             {!editingPayment && (
@@ -789,14 +845,8 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
               </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="edit-docs">{t.batches.documentLinks}</Label>
-              <Textarea
-                id="edit-docs"
-                name="documentLinks"
-                rows={3}
-                defaultValue={student.documentLinks.join("\n")}
-                placeholder="https://drive.google.com/..."
-              />
+              <Label htmlFor="edit-paymentDue">{t.payments.finalDueDate ?? "To'lov muddati"}</Label>
+              <Input id="edit-paymentDue" type="date" value={editPaymentDueDate} onChange={(e) => setEditPaymentDueDate(e.target.value)} />
             </div>
             <div className="space-y-2">
               <Label htmlFor="edit-notes">{t.common.notes}</Label>

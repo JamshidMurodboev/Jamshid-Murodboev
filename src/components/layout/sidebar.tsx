@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
-  LayoutDashboard, Users, BookOpen, CreditCard, Settings, GraduationCap,
+  LayoutDashboard, Users, BookOpen, CreditCard, Settings,
   LogOut, X, BarChart3, ClipboardList,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -32,8 +33,8 @@ function SidebarContent({ onClose }: { onClose?: () => void }) {
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
       <div className="flex h-16 items-center justify-between border-b border-sidebar-border px-4">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-            <GraduationCap className="h-4 w-4" />
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full">
+            <Image src="/logo.png" alt="Logo" width={32} height={32} className="rounded-full object-cover" />
           </div>
           <div>
             <p className="text-sm font-semibold leading-none">{t.sidebar.appName}</p>
