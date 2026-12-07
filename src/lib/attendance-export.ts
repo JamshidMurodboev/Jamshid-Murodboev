@@ -9,6 +9,9 @@ export interface ExportLesson {
   id: string;
   number: number;
   title: string | null;
+  order?: number;
+  hasAttendance?: boolean;
+  assignmentCount?: number;
 }
 
 export interface ExportStudent {
