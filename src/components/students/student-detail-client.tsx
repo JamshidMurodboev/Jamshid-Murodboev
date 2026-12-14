@@ -52,6 +52,7 @@ interface ProgressStage { id: string; name: string }
 interface Scholarship { id: string; name: string; shortCode: string }
 interface Package { id: string; name: string; listPrice: number }
 interface DiscountType { id: string; name: string }
+interface Batch { id: string; name: string }
 
 const STATUS_VARIANT: Record<string, "success" | "warning" | "destructive"> = {
   PAID: "success", PENDING: "warning", OVERDUE: "destructive",
@@ -66,6 +67,7 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
   const [scholarships, setScholarships] = useState<Scholarship[]>([]);
   const [packages, setPackages] = useState<Package[]>([]);
   const [discounts, setDiscounts] = useState<DiscountType[]>([]);
+  const [batches, setBatches] = useState<Batch[]>([]);
   const [loading, setLoading] = useState(true);
   const [editOpen, setEditOpen] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
@@ -103,10 +105,12 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
       fetch("/api/progress-stages").then((r) => r.json()),
       fetch("/api/scholarships").then((r) => r.json()),
       fetch("/api/discount-types").then((r) => r.json()),
-    ]).then(([, s, sc, dt]) => {
+      fetch("/api/batches").then((r) => r.json()),
+    ]).then(([, s, sc, dt, bs]) => {
       setStages(s);
       setScholarships(sc);
       setDiscounts(dt);
+      setBatches(bs);
     }).finally(() => setLoading(false));
   }, [studentId]);
 
@@ -135,6 +139,7 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
           dob: fd.get("dob") || null,
           major: fd.get("major") || null,
           degree: fd.get("degree") || null,
+          batchId: fd.get("batchId") || null,
           packageId: fd.get("packageId") || null,
           discountTypeId: (fd.get("discountTypeId") === "__none__" ? null : fd.get("discountTypeId")) || null,
           progressStageId: (fd.get("progressStageId") === "__none__" ? null : fd.get("progressStageId")) || null,
@@ -322,7 +327,7 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-2xl font-bold">{student.fullName}</h1>
                 <Badge variant={student.finalResult === "WON" ? "success" : student.finalResult === "REJECTED" ? "destructive" : "secondary"}>
-                  {student.finalResult}
+                  {student.finalResult === "WON" ? t.students.resultWon : student.finalResult === "REJECTED" ? t.students.resultRejected : t.students.resultPending}
                 </Badge>
               </div>
               <div className="mt-1.5 flex flex-wrap gap-3 text-sm text-muted-foreground">
@@ -484,7 +489,9 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
                             </p>
                           </div>
                         </div>
-                        <Badge variant={STATUS_VARIANT[p.status]} className="shrink-0">{p.status}</Badge>
+                        <Badge variant={STATUS_VARIANT[p.status]} className="shrink-0">
+                          {p.status === "PAID" ? t.payments.paid : p.status === "PENDING" ? t.payments.pending : t.payments.overdue}
+                        </Badge>
                       </button>
                       <div className="flex gap-1 shrink-0">
                         <Button size="sm" variant="outline" className="h-7 px-2 text-xs"
@@ -761,6 +768,15 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
                 </Select>
               </div>
             </div>
+            <div className="space-y-2">
+              <Label>{t.students.course}</Label>
+              <Select name="batchId" defaultValue={student.batch.id}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {batches.map((b) => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label>{t.students.package}</Label>
@@ -825,7 +841,9 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
                 <Select name="finalResult" defaultValue={student.finalResult}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    {["PENDING","WON","REJECTED"].map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
+                    <SelectItem value="PENDING">{t.students.resultPending}</SelectItem>
+                    <SelectItem value="WON">{t.students.resultWon}</SelectItem>
+                    <SelectItem value="REJECTED">{t.students.resultRejected}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

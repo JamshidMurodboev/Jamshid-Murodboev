@@ -144,6 +144,10 @@ export const TRANSLATIONS = {
       withBalance: "Qarz bor",
       noBalance: "To'liq to'langan",
       balanceStatus: "To'lov holati",
+      resultPending: "Kutilmoqda",
+      resultWon: "Qabul qilindi",
+      resultRejected: "Rad etildi",
+      course: "Kurs",
     },
     payments: {
       title: "To'lovlar",
@@ -430,6 +434,10 @@ export const TRANSLATIONS = {
       withBalance: "Есть долг",
       noBalance: "Оплачено полностью",
       balanceStatus: "Статус оплаты",
+      resultPending: "Ожидает",
+      resultWon: "Принят",
+      resultRejected: "Отклонён",
+      course: "Курс",
     },
     payments: {
       title: "Платежи",

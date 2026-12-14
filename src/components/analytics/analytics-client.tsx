@@ -308,7 +308,11 @@ export function AnalyticsClient() {
               <ResponsiveContainer width="100%" height={200}>
                 <PieChart>
                   <Pie
-                    data={data.paymentStatus.filter((d) => d.value > 0)}
+                    data={data.paymentStatus.filter((d) => d.value > 0).map((d) => ({
+                      ...d,
+                      name: d.name === "PAID" ? t.payments.paid : d.name === "PENDING" ? t.payments.pending : t.payments.overdue,
+                      _key: d.name,
+                    }))}
                     cx="50%" cy="50%"
                     innerRadius={55} outerRadius={80}
                     paddingAngle={3} dataKey="value" nameKey="name"
@@ -360,7 +364,7 @@ export function AnalyticsClient() {
                 <BarChart
                   data={data.finalResults.map((d) => ({
                     ...d,
-                    label: d.name === "PENDING" ? "Kutilmoqda" : d.name === "WON" ? "Qabul qilindi" : "Rad etildi",
+                    label: d.name === "PENDING" ? t.students.resultPending : d.name === "WON" ? t.students.resultWon : t.students.resultRejected,
                   }))}
                   margin={{ left: 8, right: 16, top: 4, bottom: 4 }}
                 >
