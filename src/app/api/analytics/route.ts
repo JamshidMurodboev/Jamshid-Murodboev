@@ -40,6 +40,7 @@ export async function GET(req: Request) {
         include: {
           progressStage: { select: { name: true } },
           package: { select: { name: true } },
+          discountType: { select: { name: true } },
         },
       }),
     ]);
@@ -86,6 +87,20 @@ export async function GET(req: Request) {
       statusCounts[p.status as keyof typeof statusCounts]++;
     }
 
+    // Students by discount type
+    const discountMap: Record<string, number> = {};
+    for (const s of students) {
+      const name = s.discountType?.name ?? "No Discount";
+      discountMap[name] = (discountMap[name] ?? 0) + 1;
+    }
+
+    // Final results breakdown
+    const finalResultMap: Record<string, number> = { PENDING: 0, WON: 0, REJECTED: 0 };
+    for (const s of students) {
+      const r = s.finalResult ?? "PENDING";
+      finalResultMap[r] = (finalResultMap[r] ?? 0) + 1;
+    }
+
     return NextResponse.json({
       totalDue,
       totalPaid,
@@ -106,6 +121,10 @@ export async function GET(req: Request) {
         .map(([name, count]) => ({ name, count }))
         .sort((a, b) => b.count - a.count),
       paymentStatus: Object.entries(statusCounts).map(([name, value]) => ({ name, value })),
+      studentsByDiscount: Object.entries(discountMap)
+        .map(([name, count]) => ({ name, count }))
+        .sort((a, b) => b.count - a.count),
+      finalResults: Object.entries(finalResultMap).map(([name, count]) => ({ name, count })),
     });
   } catch (err) {
     console.error(err);

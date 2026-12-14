@@ -29,6 +29,8 @@ interface AnalyticsData {
   revenueByPackage: { name: string; value: number }[];
   studentsByStage: { name: string; count: number }[];
   paymentStatus: { name: string; value: number }[];
+  studentsByDiscount: { name: string; count: number }[];
+  finalResults: { name: string; count: number }[];
 }
 
 const PIE_COLORS = ["#3b82f6", "#22c55e", "#f59e0b", "#a855f7", "#06b6d4", "#ef4444"];
@@ -36,6 +38,12 @@ const STATUS_COLORS: Record<string, string> = {
   PAID: "#22c55e",
   PENDING: "#f59e0b",
   OVERDUE: "#ef4444",
+};
+
+const FINAL_RESULT_COLORS: Record<string, string> = {
+  PENDING: "#f59e0b",
+  WON: "#22c55e",
+  REJECTED: "#ef4444",
 };
 
 function fmtCompact(n: number) {
@@ -317,6 +325,60 @@ export function AnalyticsClient() {
           </CardContent>
         </Card>
       </div>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base">{t.analytics.studentsByDiscount}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {!data.studentsByDiscount?.length ? (
+              <p className="text-sm text-muted-foreground py-8 text-center">{t.analytics.noDiscount}</p>
+            ) : (
+              <ResponsiveContainer width="100%" height={220}>
+                <BarChart data={data.studentsByDiscount} layout="vertical" margin={{ left: 8, right: 16, top: 4, bottom: 4 }}>
+                  <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="hsl(var(--border))" />
+                  <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
+                  <YAxis type="category" dataKey="name" width={110} tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
+                  <RechartTooltip content={<CountTooltip />} />
+                  <Bar dataKey="count" name={t.dashboard.students} fill="#06b6d4" radius={[0, 3, 3, 0]} maxBarSize={18} />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base">{t.analytics.finalResults}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {!data.finalResults?.some((d) => d.count > 0) ? (
+              <p className="text-sm text-muted-foreground py-8 text-center">{t.analytics.noFinalResult}</p>
+            ) : (
+              <ResponsiveContainer width="100%" height={220}>
+                <BarChart
+                  data={data.finalResults.map((d) => ({
+                    ...d,
+                    label: d.name === "PENDING" ? "Kutilmoqda" : d.name === "WON" ? "Qabul qilindi" : "Rad etildi",
+                  }))}
+                  margin={{ left: 8, right: 16, top: 4, bottom: 4 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                  <XAxis dataKey="label" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
+                  <RechartTooltip content={<CountTooltip />} />
+                  <Bar dataKey="count" name={t.dashboard.students} radius={[3, 3, 0, 0]} maxBarSize={40}>
+                    {data.finalResults.map((entry, i) => (
+                      <Cell key={i} fill={FINAL_RESULT_COLORS[entry.name] ?? PIE_COLORS[i]} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            )}
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
@@ -345,6 +407,14 @@ function AnalyticsSkeleton() {
       <div className="rounded-lg border p-5">
         <Skeleton className="h-5 w-48 mb-4" />
         <Skeleton className="h-52 w-full" />
+      </div>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {[...Array(2)].map((_, i) => (
+          <div key={i} className="rounded-lg border p-5">
+            <Skeleton className="h-5 w-40 mb-4" />
+            <Skeleton className="h-48 w-full" />
+          </div>
+        ))}
       </div>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {[...Array(2)].map((_, i) => (

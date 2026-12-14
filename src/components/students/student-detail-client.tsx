@@ -136,8 +136,8 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
           major: fd.get("major") || null,
           degree: fd.get("degree") || null,
           packageId: fd.get("packageId") || null,
-          discountTypeId: fd.get("discountTypeId") || null,
-          progressStageId: fd.get("progressStageId") || null,
+          discountTypeId: (fd.get("discountTypeId") === "__none__" ? null : fd.get("discountTypeId")) || null,
+          progressStageId: (fd.get("progressStageId") === "__none__" ? null : fd.get("progressStageId")) || null,
           priceCharged: (editPriceCurrency === "TL" || editPriceCurrency === "USD") ? (fd.get("priceChargedUZS") || null) : (fd.get("priceCharged") || null),
           priceCurrency: editPriceCurrency,
           priceOriginalAmount: (editPriceCurrency === "TL" || editPriceCurrency === "USD") ? (fd.get("priceCharged") || null) : null,
@@ -773,9 +773,10 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
               </div>
               <div className="space-y-2">
                 <Label>{t.students.discountType}</Label>
-                <Select name="discountTypeId" defaultValue={student.discountType?.id ?? ""}>
-                  <SelectTrigger><SelectValue placeholder="None" /></SelectTrigger>
+                <Select name="discountTypeId" defaultValue={student.discountType?.id ?? "__none__"}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
+                    <SelectItem value="__none__">{t.common.none}</SelectItem>
                     {discounts.map((d) => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}
                   </SelectContent>
                 </Select>
@@ -783,9 +784,10 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
             </div>
             <div className="space-y-2">
               <Label>{t.students.progressStage}</Label>
-              <Select name="progressStageId" defaultValue={student.progressStage?.id ?? ""}>
-                <SelectTrigger><SelectValue placeholder="None" /></SelectTrigger>
+              <Select name="progressStageId" defaultValue={student.progressStage?.id ?? "__none__"}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="__none__">{t.common.none}</SelectItem>
                   {stages.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
                 </SelectContent>
               </Select>

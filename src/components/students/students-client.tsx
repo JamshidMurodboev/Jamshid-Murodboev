@@ -151,8 +151,8 @@ export function StudentsClient() {
           priceCharged: (priceCurrency === "TL" || priceCurrency === "USD") ? (fd.get("priceChargedUZS") || null) : (fd.get("priceCharged") || null),
           priceCurrency,
           priceOriginalAmount: (priceCurrency === "TL" || priceCurrency === "USD") ? (fd.get("priceCharged") || null) : null,
-          discountTypeId: fd.get("discountTypeId") || null,
-          progressStageId: fd.get("progressStageId") || null,
+          discountTypeId: (fd.get("discountTypeId") === "__none__" ? null : fd.get("discountTypeId")) || null,
+          progressStageId: (fd.get("progressStageId") === "__none__" ? null : fd.get("progressStageId")) || null,
           notes: fd.get("notes") || null,
           scholarshipIds,
           paidInFull,
@@ -616,18 +616,20 @@ export function StudentsClient() {
             )}
             <div className="space-y-2">
               <Label>{t.students.discountType}</Label>
-              <Select name="discountTypeId">
-                <SelectTrigger><SelectValue placeholder={t.common.all} /></SelectTrigger>
+              <Select name="discountTypeId" defaultValue="__none__">
+                <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="__none__">{t.common.none}</SelectItem>
                   {discounts.map((d) => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-2">
               <Label>{t.students.progressStage}</Label>
-              <Select name="progressStageId">
-                <SelectTrigger><SelectValue placeholder={t.students.progressStage} /></SelectTrigger>
+              <Select name="progressStageId" defaultValue="__none__">
+                <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="__none__">{t.common.none}</SelectItem>
                   {stages.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
                 </SelectContent>
               </Select>
