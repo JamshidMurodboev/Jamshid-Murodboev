@@ -3,6 +3,19 @@ import { db } from "@/lib/db";
 import { broadcastToAdmins, sendTelegramMessage, STATUS_BUTTON_KEYBOARD } from "@/lib/telegram";
 import { formatDate, formatCurrency } from "@/lib/utils";
 
+const DEFAULT_PAYMENT_TEMPLATE =
+  "💳 <b>To'lov eslatmasi</b>\n\nSalom, <b>{{name}}</b>!\n\nKeyingi to'lovingiz:\n• Miqdor: <b>{{amount}}</b>\n• Muddat: <b>{{date}}</b>\n\n📩 To'lovni amalga oshirgach, isbotini {{teacher}} ga yuboring!";
+const DEFAULT_ADMIN_PAYMENT_TEMPLATE =
+  "🔔 <b>Yaqinlashayotgan to'lovlar ({{daysBefore}} kun ichida):</b>\n{{lines}}";
+const DEFAULT_ADMIN_OVERDUE_TEMPLATE =
+  "🚨 <b>Muddati o'tgan to'lovlar ({{count}}):</b>\n{{lines}}";
+const DEFAULT_WEEKLY_TEMPLATE =
+  "📊 <b>Haftalik to'lov xulosasi ({{count}} ta kutilmoqda):</b>\n\n{{lines}}";
+
+function fill(template: string, vars: Record<string, string>): string {
+  return template.replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] ?? `{{${k}}}`);
+}
+
 export async function GET(req: Request) {
   const authHeader = req.headers.get("authorization");
   if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
@@ -12,13 +25,19 @@ export async function GET(req: Request) {
   const settingsRows = await db.appSetting.findMany();
   const settings = Object.fromEntries(settingsRows.map((s) => [s.key, s.value]));
 
-  const daysBefore = parseInt(settings.telegram_alert_days_before ?? "3", 10);
-
+  // Run only at the configured UTC hour
+  const cronHour = parseInt(settings.cron_hour ?? "9", 10);
   const now = new Date();
+  if (now.getUTCHours() !== cronHour) {
+    return NextResponse.json({ skipped: true, reason: `Not configured hour (want ${cronHour}, got ${now.getUTCHours()})` });
+  }
+
+  const daysBefore = parseInt(settings.telegram_alert_days_before ?? "3", 10);
+  const teacher = settings.teacher_handle ?? "@jamshid_bilan";
+
   const alertDate = new Date(now);
   alertDate.setDate(alertDate.getDate() + daysBefore);
 
-  // Fix: only fetch payments that haven't had a reminder sent yet
   const dueSoon = await db.payment.findMany({
     where: {
       status: "PENDING",
@@ -28,7 +47,6 @@ export async function GET(req: Request) {
     include: { student: { select: { fullName: true, telegramChatId: true } } },
   });
 
-  // Mark overdue statuses first so the notification includes freshly-overdue payments
   await db.payment.updateMany({
     where: { status: "PENDING", dueDate: { lt: now } },
     data: { status: "OVERDUE" },
@@ -49,19 +67,23 @@ export async function GET(req: Request) {
 
   if (dueSoon.length > 0) {
     const lines = dueSoon
-      .map((p) => `• ${p.student.fullName}: <b>${formatCurrency(p.amountDue - p.amountPaid)}</b> due ${formatDate(p.dueDate)}`)
+      .map((p) => `• ${p.student.fullName}: <b>${formatCurrency(p.amountDue - p.amountPaid)}</b> — ${formatDate(p.dueDate)}`)
       .join("\n");
-    dailyMessages.push(`🔔 <b>Payments due soon (within ${daysBefore} days):</b>\n${lines}`);
+    const tpl = settings.admin_payment_template ?? DEFAULT_ADMIN_PAYMENT_TEMPLATE;
+    dailyMessages.push(fill(tpl, { daysBefore: String(daysBefore), lines }));
 
-    // Send private reminder to each student who has Telegram linked
     for (const p of dueSoon) {
       if (!p.student.telegramChatId) continue;
-      const remaining = formatCurrency(p.amountDue - p.amountPaid);
-      const msg = `💳 <b>To'lov eslatmasi</b>\n\nSalom, <b>${p.student.fullName}</b>!\n\nKeyingi to'lovingiz:\n• Miqdor: <b>${remaining}</b>\n• Muddat: <b>${formatDate(p.dueDate)}</b>\n\n📩 To'lovni amalga oshirgach, isbotini @jamshid_bilan ga yuboring!`;
+      const tplStudent = settings.payment_template ?? DEFAULT_PAYMENT_TEMPLATE;
+      const msg = fill(tplStudent, {
+        name: p.student.fullName,
+        amount: formatCurrency(p.amountDue - p.amountPaid),
+        date: formatDate(p.dueDate),
+        teacher,
+      });
       await sendTelegramMessage(p.student.telegramChatId, msg, STATUS_BUTTON_KEYBOARD);
     }
 
-    // Mark reminders as sent
     await db.payment.updateMany({
       where: { id: { in: dueSoon.map((p) => p.id) } },
       data: { reminderSentAt: now },
@@ -72,23 +94,20 @@ export async function GET(req: Request) {
     const lines = overdue
       .map((p) => `• ${p.student.fullName}: <b>${formatCurrency(p.amountDue - p.amountPaid)}</b> (due ${formatDate(p.dueDate)})`)
       .join("\n");
-    dailyMessages.push(`🚨 <b>Overdue payments (${overdue.length}):</b>\n${lines}`);
+    const tpl = settings.admin_overdue_template ?? DEFAULT_ADMIN_OVERDUE_TEMPLATE;
+    dailyMessages.push(fill(tpl, { count: String(overdue.length), lines }));
   }
 
   if (chatIds.length > 0 && dailyMessages.length > 0) {
     await broadcastToAdmins(chatIds, dailyMessages.join("\n\n"));
   }
 
-  // Weekly summary check
   const weeklyEnabled = settings.weekly_summary_enabled === "true";
   let weeklySent = false;
 
   if (weeklyEnabled && chatIds.length > 0) {
-    const summaryDay = parseInt(settings.weekly_summary_day ?? "1", 10); // 0=Sun, 1=Mon
-    const nowDay = now.getDay();
-
-    // Fire if today matches the configured day (cron runs once daily so no time check needed)
-    if (nowDay === summaryDay) {
+    const summaryDay = parseInt(settings.weekly_summary_day ?? "1", 10);
+    if (now.getDay() === summaryDay) {
       const allPending = await db.payment.findMany({
         where: { status: { in: ["PENDING", "OVERDUE"] } },
         include: { student: { select: { fullName: true } } },
@@ -103,8 +122,8 @@ export async function GET(req: Request) {
             return `${icon} ${p.student.fullName}: <b>${remaining}</b> — ${p.status === "OVERDUE" ? "OVERDUE" : `due ${formatDate(p.dueDate)}`}`;
           })
           .join("\n");
-        const summary = `📊 <b>Weekly Payment Summary (${allPending.length} pending):</b>\n\n${lines}`;
-        await broadcastToAdmins(chatIds, summary);
+        const tpl = settings.weekly_template ?? DEFAULT_WEEKLY_TEMPLATE;
+        await broadcastToAdmins(chatIds, fill(tpl, { count: String(allPending.length), lines }));
         weeklySent = true;
       }
     }

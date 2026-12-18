@@ -122,12 +122,11 @@ function WarningList({
       if ((l.assignmentCount ?? 1) >= 1) fields.push("assignment");
       if ((l.assignmentCount ?? 1) >= 2) fields.push("assignment2");
       if ((l.assignmentCount ?? 1) >= 3) fields.push("assignment3");
-      for (const f of fields) {
-        if (m?.[f] === "missed") { missedLessons.push(lessonTitle(l, lang)); break; }
-      }
-      for (const f of fields) {
-        if (m?.[f] === "excused") { excusedLessons.push(lessonTitle(l, lang)); break; }
-      }
+      const missedF = fields.filter((f) => m?.[f] === "missed");
+      const excusedF = fields.filter((f) => m?.[f] === "excused");
+      function wlLabel(f: MarkField) { return f === "attendance" ? "Davomat" : f === "assignment" ? "Topshiriq" : f === "assignment2" ? "Topshiriq 2" : "Topshiriq 3"; }
+      if (missedF.length > 0) missedLessons.push(`${lessonTitle(l, lang)} (${missedF.map(wlLabel).join(", ")})`);
+      if (excusedF.length > 0) excusedLessons.push(`${lessonTitle(l, lang)} (${excusedF.map(wlLabel).join(", ")})`);
     }
     const mc = missedLessons.length;
     const ec = excusedLessons.length;
@@ -224,17 +223,17 @@ function ExportLayout({
   }
 
   return (
-    <div style={{ width: 1920, background: "#faf7f2", color: "#1a1a1a", fontFamily: "'Segoe UI', Arial, sans-serif", padding: "40px 48px 32px", boxSizing: "border-box" }}>
+    <div style={{ width: 1600, background: "#faf7f2", color: "#1a1a1a", fontFamily: "'Segoe UI', Arial, sans-serif", padding: "30px 36px 24px", boxSizing: "border-box" }}>
       <div style={{ marginBottom: 16 }}>
-        <div style={{ fontSize: 22, fontWeight: 700, color: "#1a1a1a" }}>{t.attendance.title}</div>
-        <div style={{ fontSize: 14, color: "#555", marginTop: 4 }}>{batchName}</div>
+        <div style={{ fontSize: 26, fontWeight: 700, color: "#1a1a1a" }}>{t.attendance.title}</div>
+        <div style={{ fontSize: 17, color: "#555", marginTop: 4 }}>{batchName}</div>
       </div>
       <div>
-        <table style={{ borderCollapse: "collapse", width: "100%", background: "#fff", borderRadius: 8, boxShadow: "0 2px 16px rgba(0,0,0,0.10)", fontSize: 13 }}>
+        <table style={{ borderCollapse: "collapse", width: "100%", background: "#fff", borderRadius: 8, boxShadow: "0 2px 16px rgba(0,0,0,0.10)", fontSize: 16 }}>
           <thead>
             <tr>
-              <th rowSpan={2} style={{ background: HEADER_BG, color: HEADER_FG, padding: "8px 10px", textAlign: "center", border: "1px solid rgba(255,255,255,0.15)", width: 36 }}>№</th>
-              <th rowSpan={2} style={{ background: HEADER_BG, color: HEADER_FG, padding: "8px 12px", textAlign: "left", border: "1px solid rgba(255,255,255,0.15)", minWidth: 180 }}>{t.attendance.colName}</th>
+              <th rowSpan={2} style={{ background: HEADER_BG, color: HEADER_FG, padding: "8px 10px", textAlign: "center", border: "1px solid rgba(255,255,255,0.15)", width: 42 }}>№</th>
+              <th rowSpan={2} style={{ background: HEADER_BG, color: HEADER_FG, padding: "8px 12px", textAlign: "left", border: "1px solid rgba(255,255,255,0.15)", minWidth: 200 }}>{t.attendance.colName}</th>
               {lessons.map((l) => (
                 <th key={l.id} colSpan={lFields(l).length || 1} style={{ background: HEADER_BG, color: HEADER_FG, padding: "8px 4px", textAlign: "center", border: "1px solid rgba(255,255,255,0.15)" }}>{lessonTitle(l, lang)}</th>
               ))}
@@ -242,8 +241,8 @@ function ExportLayout({
             <tr>
               {lessons.map((l) =>
                 lFields(l).map((field) => (
-                  <th key={`${l.id}-${field}`} style={{ background: HEADER_BG, color: HEADER_FG, padding: "5px 4px", textAlign: "center", fontSize: 11, border: "1px solid rgba(255,255,255,0.15)" }}>
-                    {field === "attendance" ? t.attendance.colAttendance : t.attendance.colAssignment + (field === "assignment2" ? " 2" : field === "assignment3" ? " 3" : "")}
+                  <th key={`${l.id}-${field}`} style={{ background: HEADER_BG, color: HEADER_FG, padding: "5px 4px", textAlign: "center", fontSize: 12, border: "1px solid rgba(255,255,255,0.15)" }}>
+                    {field === "attendance" ? "D" : field === "assignment" ? "T" : field === "assignment2" ? "T2" : "T3"}
                   </th>
                 ))
               )}
@@ -257,17 +256,17 @@ function ExportLayout({
               const rowBg = expel ? "#FEF2F2" : warn ? "#FFFBEB" : i % 2 === 0 ? "#fff" : "#f9f9f6";
               return (
                 <tr key={s.id} style={{ background: rowBg }}>
-                  <td style={{ textAlign: "center", padding: "6px", border: "1px solid #e5e5e5", color: "#666", fontSize: 12 }}>{i + 1}</td>
+                  <td style={{ textAlign: "center", padding: "6px", border: "1px solid #e5e5e5", color: "#666", fontSize: 15 }}>{i + 1}</td>
                   <td style={{ padding: "6px 10px", border: "1px solid #e5e5e5", fontWeight: 500 }}>
                     {s.fullName}
-                    {expel && <span style={{ marginLeft: 6, fontSize: 11, color: "#d64545", fontWeight: 700 }}>⚠ {t.attendance.expelBadge}</span>}
-                    {warn && <span style={{ marginLeft: 6, fontSize: 11, color: "#e0a526", fontWeight: 700 }}>! {t.attendance.warningBadge}</span>}
+                    {expel && <span style={{ marginLeft: 6, fontSize: 13, color: "#d64545", fontWeight: 700 }}>⚠ {t.attendance.expelBadge}</span>}
+                    {warn && <span style={{ marginLeft: 6, fontSize: 13, color: "#e0a526", fontWeight: 700 }}>! {t.attendance.warningBadge}</span>}
                   </td>
                   {lessons.map((l) => {
                     const m = marks.get(markKey(l.id, s.id));
                     return lFields(l).map((field) => {
                       const v = m?.[field] ?? null;
-                      return <td key={`${l.id}-${field}`} style={{ textAlign: "center", padding: "4px 2px", border: "1px solid #e5e5e5", color: v ? ICON_COLOR[v] : "#ccc", fontWeight: 700, fontSize: 14 }}>{v ? ICON[v] : "·"}</td>;
+                      return <td key={`${l.id}-${field}`} style={{ textAlign: "center", padding: "5px 2px", border: "1px solid #e5e5e5", color: v ? ICON_COLOR[v] : "#ccc", fontWeight: 700, fontSize: 16 }}>{v ? ICON[v] : "·"}</td>;
                     });
                   })}
                 </tr>
@@ -277,17 +276,17 @@ function ExportLayout({
         </table>
       </div>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 14 }}>
-        <div style={{ display: "flex", gap: 20, fontSize: 12, color: "#444" }}>
+        <div style={{ display: "flex", gap: 20, fontSize: 14, color: "#444" }}>
           {(["done", "missed", "excused"] as const).map((v) => (
             <span key={v} style={{ display: "flex", alignItems: "center", gap: 5 }}>
-              <span style={{ display: "inline-flex", width: 20, height: 20, alignItems: "center", justifyContent: "center", borderRadius: 4, background: `${ICON_COLOR[v]}20`, color: ICON_COLOR[v], fontWeight: 700, fontSize: 13, border: `1.5px solid ${ICON_COLOR[v]}50` }}>{ICON[v]}</span>
+              <span style={{ display: "inline-flex", width: 22, height: 22, alignItems: "center", justifyContent: "center", borderRadius: 4, background: `${ICON_COLOR[v]}20`, color: ICON_COLOR[v], fontWeight: 700, fontSize: 15, border: `1.5px solid ${ICON_COLOR[v]}50` }}>{ICON[v]}</span>
               {v === "done" ? t.attendance.legendDone : v === "missed" ? t.attendance.legendMissed : t.attendance.legendExcused}
             </span>
           ))}
         </div>
-        <div style={{ fontSize: 12, color: "#888", fontStyle: "italic" }}>Jamshid.bilan</div>
+        <div style={{ fontSize: 14, color: "#888", fontStyle: "italic" }}>Jamshid.bilan</div>
       </div>
-      <div style={{ marginTop: 10, background: "#FEF2F2", border: "1.5px solid #d64545", borderRadius: 8, padding: "8px 14px", fontSize: 12, color: "#b91c1c", fontWeight: 500 }}>
+      <div style={{ marginTop: 10, background: "#FEF2F2", border: "1.5px solid #d64545", borderRadius: 8, padding: "8px 14px", fontSize: 14, color: "#b91c1c", fontWeight: 500 }}>
         {note}
       </div>
       <ExportWarningList students={students} lessons={lessons} marks={marks} maxMissed={maxMissed} maxExcused={maxExcused} />
@@ -315,8 +314,11 @@ function ExportWarningList({ students, lessons, marks, maxMissed, maxExcused }: 
     for (const l of lessons) {
       const m = marks.get(markKey(l.id, s.id));
       const fields = ewlFields(l);
-      if (fields.some((f) => m?.[f] === "missed")) ml.push(lessonTitle(l, lang));
-      if (fields.some((f) => m?.[f] === "excused")) el.push(lessonTitle(l, lang));
+      function ewlLabel(f: MarkField) { return f === "attendance" ? "Davomat" : f === "assignment" ? "Topshiriq" : f === "assignment2" ? "Topshiriq 2" : "Topshiriq 3"; }
+      const mf = fields.filter((f) => m?.[f] === "missed");
+      const ef = fields.filter((f) => m?.[f] === "excused");
+      if (mf.length > 0) ml.push(`${lessonTitle(l, lang)} (${mf.map(ewlLabel).join(", ")})`);
+      if (ef.length > 0) el.push(`${lessonTitle(l, lang)} (${ef.map(ewlLabel).join(", ")})`);
     }
     if (ml.length > 0) entries.push({ name: s.fullName, type: "missed", lessons: ml, expel: ml.length >= maxMissed });
     if (el.length > 0) entries.push({ name: s.fullName, type: "excused", lessons: el, expel: el.length >= maxExcused });
@@ -324,8 +326,8 @@ function ExportWarningList({ students, lessons, marks, maxMissed, maxExcused }: 
   if (entries.length === 0) return null;
   return (
     <div style={{ marginTop: 12 }}>
-      <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6, color: "#1a1a1a", marginTop: 12 }}>{t.attendance.warningSectionTitle}</div>
-      <table style={{ borderCollapse: "collapse", width: "100%", fontSize: 12 }}>
+      <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 6, color: "#1a1a1a", marginTop: 12 }}>{t.attendance.warningSectionTitle}</div>
+      <table style={{ borderCollapse: "collapse", width: "100%", fontSize: 14 }}>
         <thead>
           <tr style={{ background: "#FFFBEB" }}>
             <th style={{ border: "1px solid #e5e5e5", padding: "4px 8px", textAlign: "center", width: 28 }}>#</th>

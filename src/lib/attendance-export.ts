@@ -223,26 +223,19 @@ export async function exportPdf(node: HTMLElement): Promise<void> {
   const dataUrl = await toPng(node, { pixelRatio: 2, cacheBust: true });
   const img = new Image();
   img.src = dataUrl;
-  await new Promise((r) => { img.onload = r; });
+  await new Promise<void>((r) => { img.onload = () => r(); });
 
-  const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
-  const pdfW = pdf.internal.pageSize.getWidth();
-  const pdfH = pdf.internal.pageSize.getHeight();
-  const imgRatio = img.naturalWidth / img.naturalHeight;
-  const pdfRatio = pdfW / pdfH;
+  // Size the PDF page to match content at screen resolution (96 dpi).
+  // This keeps text the same physical size as on screen — no squishing to A4.
+  const mmPerPx = 25.4 / 96;
+  const logicalW = img.naturalWidth / 2;  // undo pixelRatio=2
+  const logicalH = img.naturalHeight / 2;
+  const pdfW = logicalW * mmPerPx;
+  const pdfH = logicalH * mmPerPx;
 
-  let drawW = pdfW;
-  let drawH = pdfH;
-  if (imgRatio > pdfRatio) {
-    drawH = pdfW / imgRatio;
-  } else {
-    drawW = pdfH * imgRatio;
-  }
-  const x = (pdfW - drawW) / 2;
-  const y = (pdfH - drawH) / 2;
-
-  pdf.addImage(dataUrl, "PNG", x, y, drawW, drawH);
-  pdf.save(`davomat-${slugify("")}${todayStr()}.pdf`);
+  const pdf = new jsPDF({ unit: "mm", format: [pdfW, pdfH] });
+  pdf.addImage(dataUrl, "PNG", 0, 0, pdfW, pdfH);
+  pdf.save(`davomat-${todayStr()}.pdf`);
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────

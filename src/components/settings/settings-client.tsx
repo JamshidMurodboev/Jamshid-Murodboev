@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
@@ -24,6 +25,82 @@ interface AppUser { id: string; name: string; email: string; role: string; teleg
 interface TgStudent { id: string; fullName: string; telegramChatId: string | null; linkToken: string | null; batch: { name: string } | null }
 interface WebhookInfo { ok: boolean; result?: { url: string; has_custom_certificate: boolean; pending_update_count: number } }
 
+const DEFAULT_PAYMENT_TEMPLATE =
+  "💳 <b>To'lov eslatmasi</b>\n\nSalom, <b>{{name}}</b>!\n\nKeyingi to'lovingiz:\n• Miqdor: <b>{{amount}}</b>\n• Muddat: <b>{{date}}</b>\n\n📩 To'lovni amalga oshirgach, isbotini {{teacher}} ga yuboring!";
+const DEFAULT_TASK_TODAY =
+  "🚨 <b>Bugun muddati!</b>\n\n📚 <b>{{lesson}}</b> uchun vazifa bugun topshirilishi kerak.\n\n📩 Iltimos, vazifangizni {{teacher}} ga yuboring!";
+const DEFAULT_TASK_TOMORROW =
+  "⚠️ <b>Ertaga muddat!</b>\n\n📚 <b>{{lesson}}</b> uchun vazifa muddate: <b>{{date}}</b>\n\n📩 Iltimos, vazifangizni {{teacher}} ga yuboring!";
+const DEFAULT_TASK_DAYS =
+  "📌 <b>Eslatma</b>\n\n📚 <b>{{lesson}}</b> uchun vazifa muddate: <b>{{date}}</b> ({{days}} kun qoldi)\n\n📩 Iltimos, vazifangizni {{teacher}} ga yuboring!";
+const DEFAULT_ADMIN_PAYMENT =
+  "🔔 <b>Yaqinlashayotgan to'lovlar ({{daysBefore}} kun ichida):</b>\n{{lines}}";
+const DEFAULT_ADMIN_OVERDUE =
+  "🚨 <b>Muddati o'tgan to'lovlar ({{count}}):</b>\n{{lines}}";
+const DEFAULT_WEEKLY =
+  "📊 <b>Haftalik to'lov xulosasi ({{count}} ta kutilmoqda):</b>\n\n{{lines}}";
+
+const SAMPLE: Record<string, string> = {
+  name: "Alisher Yusupov",
+  amount: "500,000 UZS",
+  date: "15.01.2026",
+  teacher: "@jamshid_bilan",
+  lesson: "React.js Asoslari",
+  days: "3",
+  daysBefore: "3",
+  count: "2",
+  lines: "• Alisher Yusupov: <b>500,000 UZS</b> — 15.01.2026\n• Bobur Karimov: <b>300,000 UZS</b> — 18.01.2026",
+};
+
+function fillPreview(template: string, teacher?: string): string {
+  const vars: Record<string, string> = { ...SAMPLE, teacher: teacher || SAMPLE.teacher };
+  return template.replace(/\{\{(\w+)\}\}/g, (_, k: string) => vars[k] ?? `<span style="color:#e0a526">{{${k}}}</span>`);
+}
+
+function TelegramPreview({ template, teacher }: { template: string; teacher?: string }) {
+  const html = fillPreview(template, teacher).replace(/\n/g, "<br/>");
+  return (
+    <div className="rounded-lg bg-[#17212b] text-white p-3 text-sm font-mono whitespace-pre-wrap leading-relaxed max-h-48 overflow-y-auto mt-2">
+      <div dangerouslySetInnerHTML={{ __html: html }} />
+    </div>
+  );
+}
+
+function VarChips({ vars }: { vars: string[] }) {
+  return (
+    <div className="flex flex-wrap gap-1 mt-1">
+      {vars.map((v) => (
+        <code key={v} className="text-xs bg-muted px-1.5 py-0.5 rounded font-mono text-muted-foreground">{`{{${v}}}`}</code>
+      ))}
+    </div>
+  );
+}
+
+function TemplateCard({
+  title, vars, value, onChange, teacher,
+}: { title: string; vars: string[]; value: string; onChange: (v: string) => void; teacher?: string }) {
+  return (
+    <Card>
+      <CardHeader className="pb-2">
+        <CardTitle className="text-sm font-medium">{title}</CardTitle>
+        <VarChips vars={vars} />
+      </CardHeader>
+      <CardContent className="space-y-2">
+        <Textarea
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          rows={5}
+          className="font-mono text-xs"
+        />
+        <details>
+          <summary className="text-xs text-muted-foreground cursor-pointer select-none">Ko&apos;rinish (preview)</summary>
+          <TelegramPreview template={value} teacher={teacher} />
+        </details>
+      </CardContent>
+    </Card>
+  );
+}
+
 export function SettingsClient({ role }: { role: string }) {
   const isAdmin = role === "ADMIN";
   const { toast } = useToast();
@@ -33,9 +110,24 @@ export function SettingsClient({ role }: { role: string }) {
   const [discounts, setDiscounts] = useState<DiscountType[]>([]);
   const [stages, setStages] = useState<ProgressStage[]>([]);
   const [users, setUsers] = useState<AppUser[]>([]);
+
+  // Schedule settings
   const [alertDays, setAlertDays] = useState("3");
   const [weeklyEnabled, setWeeklyEnabled] = useState(false);
   const [weeklyDay, setWeeklyDay] = useState("1");
+  const [cronHour, setCronHour] = useState("9");
+  const [teacherHandle, setTeacherHandle] = useState("@jamshid_bilan");
+  const [taskDays, setTaskDays] = useState<number[]>([0, 1, 3]);
+
+  // Templates
+  const [paymentTemplate, setPaymentTemplate] = useState(DEFAULT_PAYMENT_TEMPLATE);
+  const [taskTodayTemplate, setTaskTodayTemplate] = useState(DEFAULT_TASK_TODAY);
+  const [taskTomorrowTemplate, setTaskTomorrowTemplate] = useState(DEFAULT_TASK_TOMORROW);
+  const [taskDaysTemplate, setTaskDaysTemplate] = useState(DEFAULT_TASK_DAYS);
+  const [adminPaymentTemplate, setAdminPaymentTemplate] = useState(DEFAULT_ADMIN_PAYMENT);
+  const [adminOverdueTemplate, setAdminOverdueTemplate] = useState(DEFAULT_ADMIN_OVERDUE);
+  const [weeklyTemplate, setWeeklyTemplate] = useState(DEFAULT_WEEKLY);
+  const [savingNotif, setSavingNotif] = useState(false);
 
   const [tgStudents, setTgStudents] = useState<TgStudent[]>([]);
   const [webhookInfo, setWebhookInfo] = useState<WebhookInfo | null>(null);
@@ -71,10 +163,22 @@ export function SettingsClient({ role }: { role: string }) {
       setAlertDays(settings.telegram_alert_days_before ?? "3");
       setWeeklyEnabled(settings.weekly_summary_enabled === "true");
       setWeeklyDay(settings.weekly_summary_day ?? "1");
+      setCronHour(settings.cron_hour ?? "9");
+      setTeacherHandle(settings.teacher_handle ?? "@jamshid_bilan");
+      const days = (settings.task_reminder_days ?? "0,1,3").split(",").map(Number).filter((n: number) => !isNaN(n));
+      setTaskDays(days.length > 0 ? days : [0, 1, 3]);
+      setPaymentTemplate(settings.payment_template ?? DEFAULT_PAYMENT_TEMPLATE);
+      setTaskTodayTemplate(settings.task_today_template ?? DEFAULT_TASK_TODAY);
+      setTaskTomorrowTemplate(settings.task_tomorrow_template ?? DEFAULT_TASK_TOMORROW);
+      setTaskDaysTemplate(settings.task_days_template ?? DEFAULT_TASK_DAYS);
+      setAdminPaymentTemplate(settings.admin_payment_template ?? DEFAULT_ADMIN_PAYMENT);
+      setAdminOverdueTemplate(settings.admin_overdue_template ?? DEFAULT_ADMIN_OVERDUE);
+      setWeeklyTemplate(settings.weekly_template ?? DEFAULT_WEEKLY);
     });
   }, [isAdmin]);
 
-  async function saveTelegramSettings() {
+  async function saveNotifSettings() {
+    setSavingNotif(true);
     await fetch("/api/settings", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -82,9 +186,20 @@ export function SettingsClient({ role }: { role: string }) {
         telegram_alert_days_before: alertDays,
         weekly_summary_enabled: String(weeklyEnabled),
         weekly_summary_day: weeklyDay,
+        cron_hour: cronHour,
+        teacher_handle: teacherHandle,
+        task_reminder_days: taskDays.join(","),
+        payment_template: paymentTemplate,
+        task_today_template: taskTodayTemplate,
+        task_tomorrow_template: taskTomorrowTemplate,
+        task_days_template: taskDaysTemplate,
+        admin_payment_template: adminPaymentTemplate,
+        admin_overdue_template: adminOverdueTemplate,
+        weekly_template: weeklyTemplate,
       }),
     });
     toast({ title: t.common.saved });
+    setSavingNotif(false);
   }
 
   async function loadTelegramData() {
@@ -129,6 +244,12 @@ export function SettingsClient({ role }: { role: string }) {
     navigator.clipboard.writeText(`/start ${token}`);
     setCopiedId(studentId);
     setTimeout(() => setCopiedId(null), 2000);
+  }
+
+  function toggleTaskDay(day: number) {
+    setTaskDays((prev) =>
+      prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day].sort((a, b) => a - b)
+    );
   }
 
   async function handleScholarship(e: React.FormEvent<HTMLFormElement>) {
@@ -247,7 +368,8 @@ export function SettingsClient({ role }: { role: string }) {
           <TabsTrigger value="discounts">{t.settings.discountTypes}</TabsTrigger>
           <TabsTrigger value="stages">{t.settings.progressStages}</TabsTrigger>
           <TabsTrigger value="users">{t.settings.users}</TabsTrigger>
-          <TabsTrigger value="telegram" onClick={() => { if (tgStudents.length === 0 && !tgLoading) loadTelegramData(); }}>Telegram</TabsTrigger>
+          <TabsTrigger value="bot" onClick={() => { if (tgStudents.length === 0 && !tgLoading) loadTelegramData(); }}>🤖 Bot</TabsTrigger>
+          <TabsTrigger value="notifications">📣 Bildirishnomalar</TabsTrigger>
         </TabsList>
 
         {/* Scholarships Tab */}
@@ -399,8 +521,8 @@ export function SettingsClient({ role }: { role: string }) {
           </Card>
         </TabsContent>
 
-        {/* Telegram Tab */}
-        <TabsContent value="telegram">
+        {/* Bot Tab — webhook + student connections */}
+        <TabsContent value="bot">
           <div className="space-y-4">
             {/* Webhook Status Card */}
             <Card>
@@ -465,7 +587,6 @@ export function SettingsClient({ role }: { role: string }) {
                           <p className="text-sm font-medium truncate">{s.fullName}</p>
                           {s.batch && <p className="text-xs text-muted-foreground">{s.batch.name}</p>}
                         </div>
-
                         <div className="flex items-center gap-2 flex-shrink-0">
                           {s.telegramChatId ? (
                             <>
@@ -530,35 +651,80 @@ export function SettingsClient({ role }: { role: string }) {
                 )}
               </CardContent>
             </Card>
+          </div>
+        </TabsContent>
 
-            {/* Reminder Settings Card */}
+        {/* Notifications Tab — schedule + templates */}
+        <TabsContent value="notifications">
+          <div className="space-y-4">
+            {/* Schedule Card */}
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">{t.settings.telegramAlertsTitle}</CardTitle>
+                <CardTitle className="text-base">⏰ Jadval va sozlamalar</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-6">
-                <p className="text-sm text-muted-foreground">{t.settings.telegramDesc}</p>
-
-                <div className="space-y-3">
-                  <h4 className="text-sm font-medium">{t.settings.dailyReminder}</h4>
-                  <div className="flex items-center gap-3">
-                    <Label htmlFor="alertDays">{t.settings.alertDays}</Label>
+              <CardContent className="space-y-5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1">
+                    <Label htmlFor="cronHour">Eslatma vaqti (UTC soat, 0–23)</Label>
                     <Input
-                      id="alertDays"
-                      className="w-20"
+                      id="cronHour"
                       type="number"
-                      min={1}
-                      max={30}
+                      min={0} max={23}
+                      value={cronHour}
+                      onChange={(e) => setCronHour(e.target.value)}
+                      className="w-24"
+                    />
+                    <p className="text-xs text-muted-foreground">Hozir UTC: {new Date().getUTCHours()}:xx</p>
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="teacherHandle">O&apos;qituvchi Telegram</Label>
+                    <Input
+                      id="teacherHandle"
+                      value={teacherHandle}
+                      onChange={(e) => setTeacherHandle(e.target.value)}
+                      placeholder="@username"
+                      className="w-48"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2 border-t pt-4">
+                  <Label>{t.settings.alertDays} — to&apos;lov eslatmasi (kun oldin)</Label>
+                  <div className="flex items-center gap-3">
+                    <Input
+                      type="number" min={1} max={30}
                       value={alertDays}
                       onChange={(e) => setAlertDays(e.target.value)}
+                      className="w-20"
                     />
                     <span className="text-sm text-muted-foreground">{t.settings.daysBefore}</span>
                   </div>
                 </div>
 
+                <div className="space-y-2 border-t pt-4">
+                  <Label>Vazifa eslatmasi — qachon (muddat oldidan)</Label>
+                  <div className="flex flex-wrap gap-2">
+                    {[0, 1, 2, 3, 5, 7, 14].map((d) => (
+                      <button
+                        key={d}
+                        type="button"
+                        onClick={() => toggleTaskDay(d)}
+                        className={`px-3 py-1 rounded-full text-sm border transition-colors ${
+                          taskDays.includes(d)
+                            ? "bg-primary text-primary-foreground border-primary"
+                            : "bg-background border-muted-foreground/30 text-muted-foreground hover:border-primary/60"
+                        }`}
+                      >
+                        {d === 0 ? "Bugun" : d === 1 ? "1 kun" : `${d} kun`}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-xs text-muted-foreground">Tanlangan: {taskDays.length === 0 ? "hech biri" : taskDays.map(d => d === 0 ? "bugun" : `${d} kun oldin`).join(", ")}</p>
+                </div>
+
                 <div className="space-y-3 border-t pt-4">
                   <div className="flex items-center justify-between">
-                    <h4 className="text-sm font-medium">{t.settings.weeklySummary}</h4>
+                    <Label>{t.settings.weeklySummary}</Label>
                     <button
                       type="button"
                       role="switch"
@@ -570,26 +736,110 @@ export function SettingsClient({ role }: { role: string }) {
                     </button>
                   </div>
                   {weeklyEnabled && (
-                    <div className="space-y-3">
-                      <div className="space-y-1">
-                        <Label>{t.settings.dayOfWeek}</Label>
-                        <Select value={weeklyDay} onValueChange={setWeeklyDay}>
-                          <SelectTrigger><SelectValue /></SelectTrigger>
-                          <SelectContent>
-                            {t.settings.days.map((day, i) => (
-                              <SelectItem key={i} value={String(i)}>{day}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <p className="text-xs text-muted-foreground">{t.settings.notificationTime}</p>
+                    <div className="space-y-1">
+                      <Label>{t.settings.dayOfWeek}</Label>
+                      <Select value={weeklyDay} onValueChange={setWeeklyDay}>
+                        <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          {t.settings.days.map((day, i) => (
+                            <SelectItem key={i} value={String(i)}>{day}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </div>
                   )}
                 </div>
-
-                <Button onClick={saveTelegramSettings}>{t.common.save}</Button>
               </CardContent>
             </Card>
+
+            {/* Student-facing templates */}
+            <TemplateCard
+              title="💳 To'lov eslatmasi (Talabaga)"
+              vars={["name", "amount", "date", "teacher"]}
+              value={paymentTemplate}
+              onChange={setPaymentTemplate}
+              teacher={teacherHandle}
+            />
+
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium">📌 Vazifa eslatmasi (Talabaga)</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="space-y-1">
+                  <p className="text-xs font-medium text-muted-foreground">Bugun muddati</p>
+                  <VarChips vars={["lesson", "teacher"]} />
+                  <Textarea
+                    value={taskTodayTemplate}
+                    onChange={(e) => setTaskTodayTemplate(e.target.value)}
+                    rows={4}
+                    className="font-mono text-xs"
+                  />
+                  <details>
+                    <summary className="text-xs text-muted-foreground cursor-pointer select-none">Ko&apos;rinish</summary>
+                    <TelegramPreview template={taskTodayTemplate} teacher={teacherHandle} />
+                  </details>
+                </div>
+                <div className="space-y-1 border-t pt-3">
+                  <p className="text-xs font-medium text-muted-foreground">Ertaga muddat</p>
+                  <VarChips vars={["lesson", "date", "teacher"]} />
+                  <Textarea
+                    value={taskTomorrowTemplate}
+                    onChange={(e) => setTaskTomorrowTemplate(e.target.value)}
+                    rows={4}
+                    className="font-mono text-xs"
+                  />
+                  <details>
+                    <summary className="text-xs text-muted-foreground cursor-pointer select-none">Ko&apos;rinish</summary>
+                    <TelegramPreview template={taskTomorrowTemplate} teacher={teacherHandle} />
+                  </details>
+                </div>
+                <div className="space-y-1 border-t pt-3">
+                  <p className="text-xs font-medium text-muted-foreground">N kun qoldi</p>
+                  <VarChips vars={["lesson", "date", "days", "teacher"]} />
+                  <Textarea
+                    value={taskDaysTemplate}
+                    onChange={(e) => setTaskDaysTemplate(e.target.value)}
+                    rows={4}
+                    className="font-mono text-xs"
+                  />
+                  <details>
+                    <summary className="text-xs text-muted-foreground cursor-pointer select-none">Ko&apos;rinish</summary>
+                    <TelegramPreview template={taskDaysTemplate} teacher={teacherHandle} />
+                  </details>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Admin-facing templates */}
+            <TemplateCard
+              title="🔔 Admin: yaqinlashayotgan to'lovlar"
+              vars={["daysBefore", "lines"]}
+              value={adminPaymentTemplate}
+              onChange={setAdminPaymentTemplate}
+              teacher={teacherHandle}
+            />
+            <TemplateCard
+              title="🚨 Admin: muddati o'tgan to'lovlar"
+              vars={["count", "lines"]}
+              value={adminOverdueTemplate}
+              onChange={setAdminOverdueTemplate}
+              teacher={teacherHandle}
+            />
+            <TemplateCard
+              title="📊 Admin: haftalik xulosa"
+              vars={["count", "lines"]}
+              value={weeklyTemplate}
+              onChange={setWeeklyTemplate}
+              teacher={teacherHandle}
+            />
+
+            <div className="flex justify-end pt-2">
+              <Button onClick={saveNotifSettings} disabled={savingNotif}>
+                {savingNotif ? t.common.loading : t.common.save}
+              </Button>
+            </div>
+
             <ContentPlanSettings />
           </div>
         </TabsContent>
@@ -684,7 +934,7 @@ export function SettingsClient({ role }: { role: string }) {
               <Input id="u-email" name="email" type="email" defaultValue={editingUser?.email ?? ""} required />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="u-pass">{editingUser ? t.auth.password : t.auth.password}</Label>
+              <Label htmlFor="u-pass">{t.auth.password}</Label>
               <Input id="u-pass" name="password" type="password" required={!editingUser} />
             </div>
             <div className="space-y-2">
