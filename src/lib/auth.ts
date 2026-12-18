@@ -1,5 +1,5 @@
 import { SignJWT, jwtVerify } from "jose";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { db } from "./db";
 
 const JWT_SECRET = new TextEncoder().encode(
@@ -35,10 +35,32 @@ export async function createSession(payload: SessionPayload) {
   return token;
 }
 
+function parseCookieHeader(header: string, name: string): string | undefined {
+  for (const part of header.split(";")) {
+    const [k, ...v] = part.trim().split("=");
+    if (k.trim() === name) return v.join("=");
+  }
+  return undefined;
+}
+
 export async function getSession(): Promise<SessionPayload | null> {
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get(COOKIE_NAME)?.value;
+    // Try cookies() first (works in Server Components / Server Actions)
+    let token: string | undefined;
+    try {
+      const cookieStore = await cookies();
+      token = cookieStore.get(COOKIE_NAME)?.value;
+    } catch {}
+
+    // Fallback: read directly from the Cookie request header (more reliable in Route Handlers)
+    if (!token) {
+      try {
+        const headersList = await headers();
+        const cookieHeader = headersList.get("cookie") ?? "";
+        token = parseCookieHeader(cookieHeader, COOKIE_NAME);
+      } catch {}
+    }
+
     if (!token) return null;
 
     const { payload } = await jwtVerify(token, JWT_SECRET);
