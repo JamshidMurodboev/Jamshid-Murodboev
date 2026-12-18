@@ -44,6 +44,8 @@ interface Student {
   progressStage?: { id: string; name: string };
   discountType?: { id: string; name: string };
   discountAmount?: number;
+  telegramChatId?: string;
+  linkToken?: string;
   scholarships: { scholarship: { id: string; shortCode: string; name: string } }[];
   payments: Payment[];
   createdBy?: { name: string };
@@ -444,6 +446,9 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
           </CardContent>
         </Card>
       </div>
+
+      {/* Telegram linking card */}
+      <TelegramCard student={student} onUpdate={loadStudent} />
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
@@ -931,5 +936,87 @@ function Row({ label, value, children }: { label: string; value?: string | null;
       <span className="w-28 shrink-0 text-muted-foreground">{label}</span>
       <span className="text-foreground">{children ?? value}</span>
     </div>
+  );
+}
+
+interface TelegramCardProps {
+  student: { id: string; fullName: string; telegramChatId?: string; linkToken?: string };
+  onUpdate: () => void;
+}
+
+function TelegramCard({ student, onUpdate }: TelegramCardProps) {
+  const { toast } = useToast();
+  const [loading, setLoading] = useState(false);
+
+  async function generateToken() {
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/students/${student.id}/link-token`, { method: "POST" });
+      if (!res.ok) throw new Error();
+      onUpdate();
+      toast({ title: "Kod yaratildi" });
+    } catch {
+      toast({ title: "Xatolik", variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function unlink() {
+    setLoading(true);
+    try {
+      await fetch(`/api/students/${student.id}/link-token`, { method: "DELETE" });
+      onUpdate();
+      toast({ title: "Telegram bog'lanishi uzildi" });
+    } catch {
+      toast({ title: "Xatolik", variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between pb-2">
+        <CardTitle className="text-base">Telegram Bot</CardTitle>
+        {student.telegramChatId
+          ? <Badge variant="success">Bog&apos;langan ✓</Badge>
+          : <Badge variant="outline">Bog&apos;lanmagan</Badge>
+        }
+      </CardHeader>
+      <CardContent className="space-y-3 text-sm">
+        {student.telegramChatId ? (
+          <div className="flex items-center justify-between gap-4">
+            <p className="text-muted-foreground">
+              Talabaning Telegram hisobi bog&apos;langan. Bot orqali eslatmalar yetkaziladi.
+            </p>
+            <Button variant="outline" size="sm" onClick={unlink} disabled={loading}>
+              Uzish
+            </Button>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <p className="text-muted-foreground">
+              Talabaga yagona kod bering. Kod bilan <b>@jamshidbilanbot</b> ga{" "}
+              <code className="bg-muted px-1 rounded">/start KOD</code> yuborganda hisobi bog&apos;lanadi.
+            </p>
+            {student.linkToken ? (
+              <div className="flex items-center gap-3">
+                <code className="rounded bg-muted px-3 py-1.5 text-lg font-mono font-bold tracking-widest">
+                  {student.linkToken}
+                </code>
+                <Button variant="outline" size="sm" onClick={generateToken} disabled={loading}>
+                  Yangilash
+                </Button>
+              </div>
+            ) : (
+              <Button size="sm" onClick={generateToken} disabled={loading}>
+                Kod yaratish
+              </Button>
+            )}
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }

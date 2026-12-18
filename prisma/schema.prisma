@@ -110,6 +110,8 @@ model Student {
   fullName            String
   dob                 DateTime?
   phone               String?
+  telegramChatId      String?
+  linkToken           String?              @unique
   batchId             String
   batch               Batch                @relation(fields: [batchId], references: [id])
   packageId           String?
@@ -207,15 +209,16 @@ enum MarkValue {
 }
 
 model Lesson {
-  id              String   @id @default(cuid())
+  id              String    @id @default(cuid())
   batchId         String
-  batch           Batch    @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  batch           Batch     @relation(fields: [batchId], references: [id], onDelete: Cascade)
   number          Int
   title           String?
   order           Int
-  hasAttendance   Boolean  @default(true)
-  assignmentCount Int      @default(1)
-  createdAt       DateTime @default(now())
+  hasAttendance   Boolean   @default(true)
+  assignmentCount Int       @default(1)
+  dueDate         DateTime?
+  createdAt       DateTime  @default(now())
   marks           Mark[]
 
   @@index([batchId])

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { broadcastToAdmins } from "@/lib/telegram";
+import { broadcastToAdmins, sendTelegramMessage, STATUS_BUTTON_KEYBOARD } from "@/lib/telegram";
 import { formatDate, formatCurrency } from "@/lib/utils";
 
 export async function GET(req: Request) {
@@ -25,7 +25,7 @@ export async function GET(req: Request) {
       dueDate: { gte: now, lte: alertDate },
       reminderSentAt: null,
     },
-    include: { student: { select: { fullName: true } } },
+    include: { student: { select: { fullName: true, telegramChatId: true } } },
   });
 
   // Mark overdue statuses first so the notification includes freshly-overdue payments
@@ -52,6 +52,14 @@ export async function GET(req: Request) {
       .map((p) => `• ${p.student.fullName}: <b>${formatCurrency(p.amountDue - p.amountPaid)}</b> due ${formatDate(p.dueDate)}`)
       .join("\n");
     dailyMessages.push(`🔔 <b>Payments due soon (within ${daysBefore} days):</b>\n${lines}`);
+
+    // Send private reminder to each student who has Telegram linked
+    for (const p of dueSoon) {
+      if (!p.student.telegramChatId) continue;
+      const remaining = formatCurrency(p.amountDue - p.amountPaid);
+      const msg = `💳 <b>To'lov eslatmasi</b>\n\nSalom, <b>${p.student.fullName}</b>!\n\nKeyingi to'lovingiz:\n• Miqdor: <b>${remaining}</b>\n• Muddat: <b>${formatDate(p.dueDate)}</b>\n\n📩 To'lovni amalga oshirgach, isbotini @jamshid_bilan ga yuboring!`;
+      await sendTelegramMessage(p.student.telegramChatId, msg, STATUS_BUTTON_KEYBOARD);
+    }
 
     // Mark reminders as sent
     await db.payment.updateMany({

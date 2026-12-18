@@ -30,7 +30,7 @@ import {
 
 interface Lesson {
   id: string; number: number; title: string | null; order: number;
-  hasAttendance: boolean; assignmentCount: number;
+  hasAttendance: boolean; assignmentCount: number; dueDate?: string | null;
 }
 interface Student {
   id: string;
@@ -380,12 +380,14 @@ export function AttendanceTable({
   const [editLesson, setEditLesson] = useState<Lesson | null>(null);
   const [deleteLessonId, setDeleteLessonId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState("");
+  const [editDueDate, setEditDueDate] = useState("");
 
   // Add lesson dialog
   const [addOpen, setAddOpen] = useState(false);
   const [addTitle, setAddTitle] = useState("");
   const [addHasAttendance, setAddHasAttendance] = useState(true);
   const [addAssignmentCount, setAddAssignmentCount] = useState(1);
+  const [addDueDate, setAddDueDate] = useState("");
 
   const [exporting, setExporting] = useState(false);
   const [captureMode, setCaptureMode] = useState(false);
@@ -449,6 +451,7 @@ export function AttendanceTable({
     setAddTitle("");
     setAddHasAttendance(true);
     setAddAssignmentCount(1);
+    setAddDueDate("");
     setAddOpen(true);
   }
 
@@ -462,6 +465,7 @@ export function AttendanceTable({
           title: addTitle || null,
           hasAttendance: addHasAttendance,
           assignmentCount: addAssignmentCount,
+          dueDate: addDueDate || null,
         }),
       });
       if (!res.ok) throw new Error();
@@ -481,7 +485,7 @@ export function AttendanceTable({
       const res = await fetch(`/api/attendance/lessons/${editLesson.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: editTitle || null }),
+        body: JSON.stringify({ title: editTitle || null, dueDate: editDueDate || null }),
       });
       if (!res.ok) throw new Error();
       const updated = await res.json();
@@ -748,7 +752,7 @@ export function AttendanceTable({
                           <span>{lessonTitle(l, lang)}</span>
                           {isAdmin && (
                             <div className="flex gap-0.5 ml-1">
-                              <button type="button" className="rounded p-0.5 hover:bg-white/20 transition-colors" onClick={() => { setEditLesson(l); setEditTitle(l.title ?? ""); }}>
+                              <button type="button" className="rounded p-0.5 hover:bg-white/20 transition-colors" onClick={() => { setEditLesson(l); setEditTitle(l.title ?? ""); setEditDueDate(l.dueDate ? l.dueDate.slice(0, 10) : ""); }}>
                                 <Pencil className="h-3 w-3" />
                               </button>
                               <button type="button" className="rounded p-0.5 hover:bg-white/20 transition-colors text-red-300" onClick={() => setDeleteLessonId(l.id)}>
@@ -942,6 +946,17 @@ export function AttendanceTable({
               </div>
               <p className="text-xs text-muted-foreground">0 — {t.attendance.colAssignment.toLowerCase()} yo&apos;q</p>
             </div>
+            {addAssignmentCount > 0 && (
+              <div className="space-y-2">
+                <Label htmlFor="add-due-date">Vazifa muddati (ixtiyoriy)</Label>
+                <Input
+                  id="add-due-date"
+                  type="date"
+                  value={addDueDate}
+                  onChange={(e) => setAddDueDate(e.target.value)}
+                />
+              </div>
+            )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setAddOpen(false)}>{t.attendance.cancel}</Button>
@@ -954,9 +969,22 @@ export function AttendanceTable({
       <Dialog open={!!editLesson} onOpenChange={(o) => !o && setEditLesson(null)}>
         <DialogContent className="max-w-sm">
           <DialogHeader><DialogTitle>{t.attendance.editLesson}</DialogTitle></DialogHeader>
-          <div className="space-y-2 py-2">
-            <Label htmlFor="lesson-title">{t.attendance.lessonTitle}</Label>
-            <Input id="lesson-title" value={editTitle} onChange={(e) => setEditTitle(e.target.value)} placeholder={editLesson ? t.attendance.lessonDefault(editLesson.number) : ""} />
+          <div className="space-y-3 py-2">
+            <div className="space-y-2">
+              <Label htmlFor="lesson-title">{t.attendance.lessonTitle}</Label>
+              <Input id="lesson-title" value={editTitle} onChange={(e) => setEditTitle(e.target.value)} placeholder={editLesson ? t.attendance.lessonDefault(editLesson.number) : ""} />
+            </div>
+            {(editLesson?.assignmentCount ?? 0) > 0 && (
+              <div className="space-y-2">
+                <Label htmlFor="edit-due-date">Vazifa muddati (ixtiyoriy)</Label>
+                <Input
+                  id="edit-due-date"
+                  type="date"
+                  value={editDueDate}
+                  onChange={(e) => setEditDueDate(e.target.value)}
+                />
+              </div>
+            )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setEditLesson(null)}>{t.attendance.cancel}</Button>
