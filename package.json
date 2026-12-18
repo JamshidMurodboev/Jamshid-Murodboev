@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "prisma generate && (if [ \"$VERCEL_ENV\" = 'production' ]; then prisma db push --skip-generate; else echo 'Skipping db push (non-production)'; fi) && next build",
+    "build": "prisma generate && (if [ \"$VERCEL_ENV\" = 'production' ]; then prisma db push --skip-generate --accept-data-loss; else echo 'Skipping db push (non-production)'; fi) && next build",
     "start": "next start",
     "lint": "next lint",
     "db:generate": "prisma generate",
