@@ -13,7 +13,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Pencil, Trash2, GripVertical } from "lucide-react";
+import { Plus, Pencil, Trash2, GripVertical, Copy, Check, RefreshCw, Link, Unlink, Send } from "lucide-react";
 import { useLanguage } from "@/context/lang-context";
 import { ContentPlanSettings } from "@/components/settings/content-plan-settings";
 
@@ -21,6 +21,8 @@ interface Scholarship { id: string; name: string; shortCode: string; active: boo
 interface DiscountType { id: string; name: string; discountValue: number; isPercentage: boolean; active: boolean }
 interface ProgressStage { id: string; name: string; order: number }
 interface AppUser { id: string; name: string; email: string; role: string; telegramChatId?: string }
+interface TgStudent { id: string; fullName: string; telegramChatId: string | null; linkToken: string | null; batch: { name: string } | null }
+interface WebhookInfo { ok: boolean; result?: { url: string; has_custom_certificate: boolean; pending_update_count: number } }
 
 export function SettingsClient({ role }: { role: string }) {
   const isAdmin = role === "ADMIN";
@@ -34,6 +36,13 @@ export function SettingsClient({ role }: { role: string }) {
   const [alertDays, setAlertDays] = useState("3");
   const [weeklyEnabled, setWeeklyEnabled] = useState(false);
   const [weeklyDay, setWeeklyDay] = useState("1");
+
+  const [tgStudents, setTgStudents] = useState<TgStudent[]>([]);
+  const [webhookInfo, setWebhookInfo] = useState<WebhookInfo | null>(null);
+  const [tgLoading, setTgLoading] = useState(false);
+  const [registeringWebhook, setRegisteringWebhook] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [tgActionLoading, setTgActionLoading] = useState<string | null>(null);
 
   const [scholarshipOpen, setScholarshipOpen] = useState(false);
   const [discountOpen, setDiscountOpen] = useState(false);
@@ -76,6 +85,50 @@ export function SettingsClient({ role }: { role: string }) {
       }),
     });
     toast({ title: t.common.saved });
+  }
+
+  async function loadTelegramData() {
+    setTgLoading(true);
+    const [students, webhook] = await Promise.all([
+      fetch("/api/telegram/students").then((r) => r.ok ? r.json() : []),
+      fetch("/api/telegram/setup").then((r) => r.ok ? r.json() : null),
+    ]);
+    setTgStudents(Array.isArray(students) ? students : []);
+    setWebhookInfo(webhook);
+    setTgLoading(false);
+  }
+
+  async function registerWebhook() {
+    setRegisteringWebhook(true);
+    const res = await fetch(`/api/telegram/setup?url=${window.location.origin}`, { method: "POST" });
+    const data = await res.json();
+    if (data.ok) {
+      toast({ title: "Webhook muvaffaqiyatli ro'yxatdan o'tdi ✓" });
+      loadTelegramData();
+    } else {
+      toast({ title: "Xato: " + (data.description ?? JSON.stringify(data)), variant: "destructive" });
+    }
+    setRegisteringWebhook(false);
+  }
+
+  async function generateToken(studentId: string) {
+    setTgActionLoading(studentId);
+    await fetch(`/api/students/${studentId}/link-token`, { method: "POST" });
+    await loadTelegramData();
+    setTgActionLoading(null);
+  }
+
+  async function unlinkStudent(studentId: string) {
+    setTgActionLoading(studentId);
+    await fetch(`/api/students/${studentId}/link-token`, { method: "DELETE" });
+    await loadTelegramData();
+    setTgActionLoading(null);
+  }
+
+  function copyToken(studentId: string, token: string) {
+    navigator.clipboard.writeText(`/start ${token}`);
+    setCopiedId(studentId);
+    setTimeout(() => setCopiedId(null), 2000);
   }
 
   async function handleScholarship(e: React.FormEvent<HTMLFormElement>) {
@@ -194,7 +247,7 @@ export function SettingsClient({ role }: { role: string }) {
           <TabsTrigger value="discounts">{t.settings.discountTypes}</TabsTrigger>
           <TabsTrigger value="stages">{t.settings.progressStages}</TabsTrigger>
           <TabsTrigger value="users">{t.settings.users}</TabsTrigger>
-          <TabsTrigger value="telegram">Telegram</TabsTrigger>
+          <TabsTrigger value="telegram" onClick={() => { if (tgStudents.length === 0 && !tgLoading) loadTelegramData(); }}>Telegram</TabsTrigger>
         </TabsList>
 
         {/* Scholarships Tab */}
@@ -348,67 +401,197 @@ export function SettingsClient({ role }: { role: string }) {
 
         {/* Telegram Tab */}
         <TabsContent value="telegram">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">{t.settings.telegramAlertsTitle}</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              <p className="text-sm text-muted-foreground">{t.settings.telegramDesc}</p>
+          <div className="space-y-4">
+            {/* Webhook Status Card */}
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between pb-3">
+                <CardTitle className="text-base">🤖 Webhook holati</CardTitle>
+                <Button size="sm" variant="outline" onClick={loadTelegramData} disabled={tgLoading}>
+                  <RefreshCw className={`h-3.5 w-3.5 mr-1 ${tgLoading ? "animate-spin" : ""}`} />
+                  Yangilash
+                </Button>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {webhookInfo ? (
+                  <div className="flex items-center gap-3">
+                    {webhookInfo.result?.url ? (
+                      <>
+                        <Badge className="bg-green-500 text-white">✓ Ro&apos;yxatdan o&apos;tgan</Badge>
+                        <span className="text-xs text-muted-foreground truncate max-w-sm">{webhookInfo.result.url}</span>
+                        {(webhookInfo.result.pending_update_count ?? 0) > 0 && (
+                          <Badge variant="secondary">{webhookInfo.result.pending_update_count} kutilmoqda</Badge>
+                        )}
+                      </>
+                    ) : (
+                      <Badge variant="destructive">✗ Ro&apos;yxatdan o&apos;tmagan</Badge>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">Tekshirish uchun &quot;Yangilash&quot; tugmasini bosing</p>
+                )}
+                <Button onClick={registerWebhook} disabled={registeringWebhook} size="sm">
+                  <Link className="h-3.5 w-3.5 mr-1" />
+                  {registeringWebhook ? "Ro'yxatdan o'tilmoqda..." : "Webhook ro'yxatdan o'tkazish"}
+                </Button>
+              </CardContent>
+            </Card>
 
-              <div className="space-y-3">
-                <h4 className="text-sm font-medium">{t.settings.dailyReminder}</h4>
-                <div className="flex items-center gap-3">
-                  <Label htmlFor="alertDays">{t.settings.alertDays}</Label>
-                  <Input
-                    id="alertDays"
-                    className="w-20"
-                    type="number"
-                    min={1}
-                    max={30}
-                    value={alertDays}
-                    onChange={(e) => setAlertDays(e.target.value)}
-                  />
-                  <span className="text-sm text-muted-foreground">{t.settings.daysBefore}</span>
+            {/* Student Connections Card */}
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between pb-3">
+                <div>
+                  <CardTitle className="text-base">👥 Talabalar ulanishi</CardTitle>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Bog&apos;langan: {tgStudents.filter((s) => s.telegramChatId).length} &nbsp;|&nbsp;
+                    Bog&apos;lanmagan: {tgStudents.filter((s) => !s.telegramChatId).length}
+                  </p>
                 </div>
-              </div>
+                <Button size="sm" variant="outline" onClick={loadTelegramData} disabled={tgLoading}>
+                  <RefreshCw className={`h-3.5 w-3.5 ${tgLoading ? "animate-spin" : ""}`} />
+                </Button>
+              </CardHeader>
+              <CardContent>
+                {tgLoading ? (
+                  <p className="text-sm text-muted-foreground py-4 text-center">Yuklanmoqda...</p>
+                ) : tgStudents.length === 0 ? (
+                  <p className="text-sm text-muted-foreground py-4 text-center">
+                    Talabalar topilmadi. &quot;Yangilash&quot; tugmasini bosing.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {tgStudents.map((s) => (
+                      <div key={s.id} className="flex items-center justify-between rounded-md border p-3 gap-3">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-medium truncate">{s.fullName}</p>
+                          {s.batch && <p className="text-xs text-muted-foreground">{s.batch.name}</p>}
+                        </div>
 
-              <div className="space-y-3 border-t pt-4">
-                <div className="flex items-center justify-between">
-                  <h4 className="text-sm font-medium">{t.settings.weeklySummary}</h4>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={weeklyEnabled}
-                    onClick={() => setWeeklyEnabled(!weeklyEnabled)}
-                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${weeklyEnabled ? "bg-primary" : "bg-muted"}`}
-                  >
-                    <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${weeklyEnabled ? "translate-x-6" : "translate-x-1"}`} />
-                  </button>
-                </div>
-                {weeklyEnabled && (
-                  <div className="space-y-3">
-                    <div className="space-y-1">
-                      <Label>{t.settings.dayOfWeek}</Label>
-                      <Select value={weeklyDay} onValueChange={setWeeklyDay}>
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {t.settings.days.map((day, i) => (
-                            <SelectItem key={i} value={String(i)}>{day}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <p className="text-xs text-muted-foreground">{t.settings.notificationTime}</p>
+                        <div className="flex items-center gap-2 flex-shrink-0">
+                          {s.telegramChatId ? (
+                            <>
+                              <Badge className="bg-green-500 text-white text-xs whitespace-nowrap">
+                                <Send className="h-3 w-3 mr-1" />
+                                Bog&apos;langan
+                              </Badge>
+                              <span className="text-xs text-muted-foreground">ID: {s.telegramChatId}</span>
+                              <Button
+                                size="sm" variant="outline"
+                                className="h-7 text-xs text-destructive border-destructive/30 hover:bg-destructive/10"
+                                disabled={tgActionLoading === s.id}
+                                onClick={() => unlinkStudent(s.id)}
+                              >
+                                <Unlink className="h-3 w-3 mr-1" />
+                                Uzish
+                              </Button>
+                            </>
+                          ) : (
+                            <>
+                              <Badge variant="secondary" className="text-xs whitespace-nowrap">Bog&apos;lanmagan</Badge>
+                              {s.linkToken ? (
+                                <>
+                                  <code className="text-xs bg-muted px-2 py-0.5 rounded font-mono">{s.linkToken}</code>
+                                  <Button
+                                    size="icon" variant="ghost" className="h-7 w-7"
+                                    onClick={() => copyToken(s.id, s.linkToken!)}
+                                    title="Botga yuborish uchun kodni nusxalash"
+                                  >
+                                    {copiedId === s.id ? <Check className="h-3.5 w-3.5 text-green-500" /> : <Copy className="h-3.5 w-3.5" />}
+                                  </Button>
+                                  <Button
+                                    size="sm" variant="outline" className="h-7 text-xs"
+                                    disabled={tgActionLoading === s.id}
+                                    onClick={() => generateToken(s.id)}
+                                  >
+                                    <RefreshCw className="h-3 w-3 mr-1" />
+                                    Yangilash
+                                  </Button>
+                                </>
+                              ) : (
+                                <Button
+                                  size="sm" variant="outline" className="h-7 text-xs"
+                                  disabled={tgActionLoading === s.id}
+                                  onClick={() => generateToken(s.id)}
+                                >
+                                  <Link className="h-3 w-3 mr-1" />
+                                  Kod yaratish
+                                </Button>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 )}
-              </div>
+                {tgStudents.length > 0 && (
+                  <p className="text-xs text-muted-foreground mt-3">
+                    💡 Talaba @jamshidbilanbot botga <code>/start KOD</code> yozganda avtomatik bog&apos;lanadi
+                  </p>
+                )}
+              </CardContent>
+            </Card>
 
-              <Button onClick={saveTelegramSettings}>{t.common.save}</Button>
-            </CardContent>
-          </Card>
-          <ContentPlanSettings />
+            {/* Reminder Settings Card */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">{t.settings.telegramAlertsTitle}</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <p className="text-sm text-muted-foreground">{t.settings.telegramDesc}</p>
+
+                <div className="space-y-3">
+                  <h4 className="text-sm font-medium">{t.settings.dailyReminder}</h4>
+                  <div className="flex items-center gap-3">
+                    <Label htmlFor="alertDays">{t.settings.alertDays}</Label>
+                    <Input
+                      id="alertDays"
+                      className="w-20"
+                      type="number"
+                      min={1}
+                      max={30}
+                      value={alertDays}
+                      onChange={(e) => setAlertDays(e.target.value)}
+                    />
+                    <span className="text-sm text-muted-foreground">{t.settings.daysBefore}</span>
+                  </div>
+                </div>
+
+                <div className="space-y-3 border-t pt-4">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-sm font-medium">{t.settings.weeklySummary}</h4>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={weeklyEnabled}
+                      onClick={() => setWeeklyEnabled(!weeklyEnabled)}
+                      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${weeklyEnabled ? "bg-primary" : "bg-muted"}`}
+                    >
+                      <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${weeklyEnabled ? "translate-x-6" : "translate-x-1"}`} />
+                    </button>
+                  </div>
+                  {weeklyEnabled && (
+                    <div className="space-y-3">
+                      <div className="space-y-1">
+                        <Label>{t.settings.dayOfWeek}</Label>
+                        <Select value={weeklyDay} onValueChange={setWeeklyDay}>
+                          <SelectTrigger><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            {t.settings.days.map((day, i) => (
+                              <SelectItem key={i} value={String(i)}>{day}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <p className="text-xs text-muted-foreground">{t.settings.notificationTime}</p>
+                    </div>
+                  )}
+                </div>
+
+                <Button onClick={saveTelegramSettings}>{t.common.save}</Button>
+              </CardContent>
+            </Card>
+            <ContentPlanSettings />
+          </div>
         </TabsContent>
       </Tabs>
 
