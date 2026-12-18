@@ -73,7 +73,7 @@ export function StudentsClient() {
   const [view, setView] = useState<"table" | "kanban">("table");
   const [formBatchId, setFormBatchId] = useState("");
   const [priceCurrency, setPriceCurrency] = useState("UZS");
-  const [paidInFull, setPaidInFull] = useState(false);
+  const [formDiscountId, setFormDiscountId] = useState("__none__");
   const [packageFilter, setPackageFilter] = useState("all");
 
   // Bulk action state
@@ -117,7 +117,7 @@ export function StudentsClient() {
     if (open) {
       setFormBatchId(selectedBatch !== "all" ? selectedBatch : "");
       setPriceCurrency("UZS");
-      setPaidInFull(false);
+      setFormDiscountId("__none__");
     }
   }, [open, selectedBatch]);
 
@@ -152,13 +152,13 @@ export function StudentsClient() {
           priceCurrency,
           priceOriginalAmount: (priceCurrency === "TL" || priceCurrency === "USD") ? (fd.get("priceCharged") || null) : null,
           discountTypeId: (fd.get("discountTypeId") === "__none__" ? null : fd.get("discountTypeId")) || null,
+          discountAmount: fd.get("discountAmount") || null,
           progressStageId: (fd.get("progressStageId") === "__none__" ? null : fd.get("progressStageId")) || null,
           notes: fd.get("notes") || null,
           scholarshipIds,
-          paidInFull,
-          paymentDate: paidInFull ? (fd.get("paymentDate") || null) : null,
-          paymentNotes: paidInFull ? (fd.get("paymentNotes") || null) : null,
-          paymentDueDate: !paidInFull ? (fd.get("paymentDueDate") || null) : null,
+          paymentDueDate: fd.get("paymentDueDate") || null,
+          amountPaid: fd.get("amountPaid") || null,
+          paymentNotes: fd.get("paymentNotes") || null,
         }),
       });
       if (!res.ok) throw new Error("Failed");
@@ -608,21 +608,23 @@ export function StudentsClient() {
                 </div>
               )}
             </div>
-            {!paidInFull && (
+            <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="paymentDueDate">{t.payments.finalDueDate ?? "To'lov muddati"}</Label>
-                <Input id="paymentDueDate" name="paymentDueDate" type="date" />
+                <Label>{t.students.discountType}</Label>
+                <Select name="discountTypeId" value={formDiscountId} onValueChange={setFormDiscountId}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none__">{t.common.none}</SelectItem>
+                    {discounts.map((d) => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
               </div>
-            )}
-            <div className="space-y-2">
-              <Label>{t.students.discountType}</Label>
-              <Select name="discountTypeId" defaultValue="__none__">
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__none__">{t.common.none}</SelectItem>
-                  {discounts.map((d) => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
+              {formDiscountId !== "__none__" && (
+                <div className="space-y-2">
+                  <Label htmlFor="discountAmount">{t.students.discountAmount}</Label>
+                  <Input id="discountAmount" name="discountAmount" type="number" min={0} placeholder="0" />
+                </div>
+              )}
             </div>
             <div className="space-y-2">
               <Label>{t.students.progressStage}</Label>
@@ -645,29 +647,23 @@ export function StudentsClient() {
                 ))}
               </div>
             </div>
-            {/* Upfront payment */}
+            {/* Payment info */}
             <div className="rounded-md border p-4 space-y-3 bg-muted/30">
-              <label className="flex items-center gap-2.5 cursor-pointer">
-                <input
-                  type="checkbox"
-                  className="rounded h-4 w-4"
-                  checked={paidInFull}
-                  onChange={(e) => setPaidInFull(e.target.checked)}
-                />
-                <span className="text-sm font-medium">{t.students.paidInFull}</span>
-              </label>
-              {paidInFull && (
-                <div className="grid grid-cols-2 gap-4 pt-1">
-                  <div className="space-y-2">
-                    <Label htmlFor="paymentDate">{t.payments.paidDate} *</Label>
-                    <Input id="paymentDate" name="paymentDate" type="date" required={paidInFull} defaultValue={new Date().toISOString().slice(0, 10)} />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="paymentNotes">{t.students.paymentNotes}</Label>
-                    <Input id="paymentNotes" name="paymentNotes" />
-                  </div>
+              <p className="text-sm font-medium">{t.students.paymentSection}</p>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="paymentDueDate">{t.payments.finalDueDate ?? "To'lov muddati"}</Label>
+                  <Input id="paymentDueDate" name="paymentDueDate" type="date" />
                 </div>
-              )}
+                <div className="space-y-2">
+                  <Label htmlFor="amountPaid">{t.students.amountPaid}</Label>
+                  <Input id="amountPaid" name="amountPaid" type="number" min={0} placeholder="0" />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="paymentNotes">{t.students.paymentNotes}</Label>
+                <Input id="paymentNotes" name="paymentNotes" />
+              </div>
             </div>
             <div className="space-y-2">
               <Label htmlFor="notes">{t.common.notes}</Label>

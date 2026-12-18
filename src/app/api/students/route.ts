@@ -42,6 +42,8 @@ export async function POST(req: Request) {
     const data = await req.json();
 
     const priceCharged = data.priceCharged ? parseFloat(data.priceCharged) : null;
+    const amountPaid = data.amountPaid ? parseFloat(data.amountPaid) : 0;
+    const discountAmount = data.discountAmount ? parseFloat(data.discountAmount) : null;
 
     const student = await db.$transaction(async (tx) => {
       const s = await tx.student.create({
@@ -58,6 +60,7 @@ export async function POST(req: Request) {
           priceCurrency: data.priceCurrency ?? "UZS",
           priceOriginalAmount: data.priceOriginalAmount ? parseFloat(data.priceOriginalAmount) : null,
           discountTypeId: data.discountTypeId ?? null,
+          discountAmount,
           progressStageId: data.progressStageId ?? null,
           finalResult: data.finalResult ?? "PENDING",
           documentLinks: data.documentLinks ?? [],
@@ -80,31 +83,29 @@ export async function POST(req: Request) {
         },
       });
 
-      if (priceCharged && priceCharged > 0) {
-        if (data.paidInFull && data.paymentDate) {
-          const pd = new Date(data.paymentDate);
-          await tx.payment.create({
+      if (priceCharged && priceCharged > 0 && data.paymentDueDate) {
+        const { computeStatus } = await import("@/lib/payment-utils");
+        const dueDate = new Date(data.paymentDueDate);
+        const paid = Math.min(amountPaid, priceCharged);
+        const isFullyPaid = paid >= priceCharged;
+        const payment = await tx.payment.create({
+          data: {
+            studentId: s.id,
+            amountDue: priceCharged,
+            amountPaid: paid,
+            dueDate,
+            paidDate: isFullyPaid ? new Date() : null,
+            status: isFullyPaid ? "PAID" : computeStatus(priceCharged, paid, dueDate),
+            notes: data.paymentNotes ?? null,
+          },
+        });
+        if (paid > 0) {
+          await tx.installment.create({
             data: {
-              studentId: s.id,
-              amountDue: priceCharged,
-              amountPaid: priceCharged,
-              dueDate: pd,
-              paidDate: pd,
-              status: "PAID",
+              paymentId: payment.id,
+              amount: paid,
+              paidDate: new Date(),
               notes: data.paymentNotes ?? null,
-            },
-          });
-        } else if (!data.paidInFull && data.paymentDueDate) {
-          const dueDate = new Date(data.paymentDueDate);
-          const { computeStatus } = await import("@/lib/payment-utils");
-          await tx.payment.create({
-            data: {
-              studentId: s.id,
-              amountDue: priceCharged,
-              amountPaid: 0,
-              dueDate,
-              status: computeStatus(priceCharged, 0, dueDate),
-              notes: null,
             },
           });
         }

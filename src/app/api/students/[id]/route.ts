@@ -53,6 +53,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
           priceCurrency: data.priceCurrency ?? undefined,
           priceOriginalAmount: data.priceOriginalAmount !== undefined ? (data.priceOriginalAmount ? parseFloat(data.priceOriginalAmount) : null) : undefined,
           discountTypeId: data.discountTypeId ?? null,
+          discountAmount: data.discountAmount !== undefined ? (data.discountAmount ? parseFloat(data.discountAmount) : null) : undefined,
           progressStageId: data.progressStageId ?? null,
           finalResult: data.finalResult,
           notes: data.notes,

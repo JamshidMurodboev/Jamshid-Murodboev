@@ -148,6 +148,9 @@ export const TRANSLATIONS = {
       resultWon: "Qabul qilindi",
       resultRejected: "Rad etildi",
       course: "Kurs",
+      discountAmount: "Chegirma miqdori",
+      amountPaid: "To'langan miqdor (ixtiyoriy)",
+      paymentSection: "To'lov ma'lumotlari",
     },
     payments: {
       title: "To'lovlar",
@@ -438,6 +441,9 @@ export const TRANSLATIONS = {
       resultWon: "Принят",
       resultRejected: "Отклонён",
       course: "Курс",
+      discountAmount: "Сумма скидки",
+      amountPaid: "Оплаченная сумма (необязательно)",
+      paymentSection: "Данные об оплате",
     },
     payments: {
       title: "Платежи",

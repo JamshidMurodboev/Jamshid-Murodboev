@@ -122,6 +122,7 @@ model Student {
   priceOriginalAmount Float?
   discountTypeId      String?
   discountType        DiscountType?        @relation(fields: [discountTypeId], references: [id])
+  discountAmount      Float?
   progressStageId     String?
   progressStage       ProgressStage?       @relation(fields: [progressStageId], references: [id])
   finalResult         FinalResult          @default(PENDING)

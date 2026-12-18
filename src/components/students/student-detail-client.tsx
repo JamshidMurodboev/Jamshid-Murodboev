@@ -43,6 +43,7 @@ interface Student {
   package?: { id: string; name: string };
   progressStage?: { id: string; name: string };
   discountType?: { id: string; name: string };
+  discountAmount?: number;
   scholarships: { scholarship: { id: string; shortCode: string; name: string } }[];
   payments: Payment[];
   createdBy?: { name: string };
@@ -74,6 +75,7 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
   const [saving, setSaving] = useState(false);
   const [editingPayment, setEditingPayment] = useState<Payment | null>(null);
   const [editPriceCurrency, setEditPriceCurrency] = useState("UZS");
+  const [editDiscountId, setEditDiscountId] = useState("__none__");
   const [expandedPaymentId, setExpandedPaymentId] = useState<string | null>(null);
   const [addInstOpen, setAddInstOpen] = useState(false);
   const [addInstPaymentId, setAddInstPaymentId] = useState<string | null>(null);
@@ -142,6 +144,7 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
           batchId: fd.get("batchId") || null,
           packageId: fd.get("packageId") || null,
           discountTypeId: (fd.get("discountTypeId") === "__none__" ? null : fd.get("discountTypeId")) || null,
+          discountAmount: fd.get("discountAmount") || null,
           progressStageId: (fd.get("progressStageId") === "__none__" ? null : fd.get("progressStageId")) || null,
           priceCharged: (editPriceCurrency === "TL" || editPriceCurrency === "USD") ? (fd.get("priceChargedUZS") || null) : (fd.get("priceCharged") || null),
           priceCurrency: editPriceCurrency,
@@ -293,6 +296,7 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
   function openEditDialog() {
     if (student) {
       setEditPriceCurrency(student.priceCurrency ?? "UZS");
+      setEditDiscountId(student.discountType?.id ?? "__none__");
       setEditPaymentDueDate(student.payments[0]?.dueDate?.slice(0, 10) ?? "");
       fetch(`/api/batches/${student.batch.id}`)
         .then((r) => r.json())
@@ -419,7 +423,7 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
                 ))}
               </div>
             </Row>
-            <Row label={t.students.discountType} value={student.discountType?.name} />
+            <Row label={t.students.discountType} value={student.discountType ? `${student.discountType.name}${student.discountAmount ? ` — ${formatCurrency(student.discountAmount)}` : ""}` : undefined} />
             <Row label={t.students.price} value={
               student.priceCharged
                 ? (student.priceCurrency === "TL" || student.priceCurrency === "USD")
@@ -789,7 +793,7 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
               </div>
               <div className="space-y-2">
                 <Label>{t.students.discountType}</Label>
-                <Select name="discountTypeId" defaultValue={student.discountType?.id ?? "__none__"}>
+                <Select name="discountTypeId" value={editDiscountId} onValueChange={setEditDiscountId}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="__none__">{t.common.none}</SelectItem>
@@ -798,6 +802,13 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
                 </Select>
               </div>
             </div>
+            {editDiscountId !== "__none__" && (
+              <div className="space-y-2">
+                <Label htmlFor="edit-discountAmount">{t.students.discountAmount}</Label>
+                <Input id="edit-discountAmount" name="discountAmount" type="number" min={0}
+                  defaultValue={student.discountAmount ?? ""} placeholder="0" />
+              </div>
+            )}
             <div className="space-y-2">
               <Label>{t.students.progressStage}</Label>
               <Select name="progressStageId" defaultValue={student.progressStage?.id ?? "__none__"}>
