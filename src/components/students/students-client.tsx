@@ -45,6 +45,7 @@ interface Student {
   package?: Package;
   progressStage?: ProgressStage;
   discountType?: DiscountType;
+  discountAmount?: number;
   scholarships: { scholarship: Scholarship }[];
   payments: Payment[];
 }
@@ -405,6 +406,7 @@ export function StudentsClient() {
                 <TableHead>{t.students.package}</TableHead>
                 <TableHead>{t.students.scholarships}</TableHead>
                 <TableHead>{t.students.progressStage}</TableHead>
+                <TableHead>{t.students.discountType}</TableHead>
                 <TableHead>{t.students.balance}</TableHead>
               </TableRow>
             </TableHeader>
@@ -436,6 +438,14 @@ export function StudentsClient() {
                   <TableCell>
                     {s.progressStage ? (
                       <Badge variant="secondary" className="text-xs">{s.progressStage.name}</Badge>
+                    ) : <span className="text-muted-foreground">—</span>}
+                  </TableCell>
+                  <TableCell className="text-sm">
+                    {s.discountType ? (
+                      <span>
+                        {s.discountType.name}
+                        {s.discountAmount ? <span className="text-muted-foreground ml-1">({formatCurrency(s.discountAmount)})</span> : null}
+                      </span>
                     ) : <span className="text-muted-foreground">—</span>}
                   </TableCell>
                   <TableCell>
