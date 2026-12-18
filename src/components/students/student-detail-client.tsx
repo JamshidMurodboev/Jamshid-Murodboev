@@ -106,15 +106,15 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
   useEffect(() => {
     Promise.all([
       loadStudent(),
-      fetch("/api/progress-stages").then((r) => r.json()),
-      fetch("/api/scholarships").then((r) => r.json()),
-      fetch("/api/discount-types").then((r) => r.json()),
-      fetch("/api/batches").then((r) => r.json()),
+      fetch("/api/progress-stages").then((r) => r.ok ? r.json() : []),
+      fetch("/api/scholarships").then((r) => r.ok ? r.json() : []),
+      fetch("/api/discount-types").then((r) => r.ok ? r.json() : []),
+      fetch("/api/batches").then((r) => r.ok ? r.json() : []),
     ]).then(([, s, sc, dt, bs]) => {
-      setStages(s);
-      setScholarships(sc);
-      setDiscounts(dt);
-      setBatches(bs);
+      setStages(Array.isArray(s) ? s : []);
+      setScholarships(Array.isArray(sc) ? sc : []);
+      setDiscounts(Array.isArray(dt) ? dt : []);
+      setBatches(Array.isArray(bs) ? bs : []);
     }).finally(() => setLoading(false));
   }, [studentId]);
 

@@ -90,22 +90,23 @@ export function StudentsClient() {
     if (search) params.set("search", search);
     if (stageFilter !== "all") params.set("stage", stageFilter);
     const res = await fetch(`/api/students?${params}`);
+    if (!res.ok) { setStudents([]); setSelectedIds(new Set()); return; }
     const data = await res.json();
-    setStudents(data);
+    setStudents(Array.isArray(data) ? data : []);
     setSelectedIds(new Set());
   }, [selectedBatch, search, stageFilter]);
 
   useEffect(() => {
     Promise.all([
-      fetch("/api/batches").then((r) => r.json()),
-      fetch("/api/scholarships").then((r) => r.json()),
-      fetch("/api/progress-stages").then((r) => r.json()),
-      fetch("/api/discount-types").then((r) => r.json()),
+      fetch("/api/batches").then((r) => r.ok ? r.json() : []),
+      fetch("/api/scholarships").then((r) => r.ok ? r.json() : []),
+      fetch("/api/progress-stages").then((r) => r.ok ? r.json() : []),
+      fetch("/api/discount-types").then((r) => r.ok ? r.json() : []),
     ]).then(([bs, ss, st, dt]) => {
-      setBatches(bs);
-      setScholarships(ss);
-      setStages(st);
-      setDiscounts(dt);
+      setBatches(Array.isArray(bs) ? bs : []);
+      setScholarships(Array.isArray(ss) ? ss : []);
+      setStages(Array.isArray(st) ? st : []);
+      setDiscounts(Array.isArray(dt) ? dt : []);
     });
   }, []);
 

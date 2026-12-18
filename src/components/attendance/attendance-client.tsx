@@ -25,11 +25,12 @@ export function AttendanceClient({ isAdmin, initialBatchId }: AttendanceClientPr
 
   useEffect(() => {
     fetch("/api/batches")
-      .then((r) => r.json())
+      .then((r) => r.ok ? r.json() : [])
       .then((data: Batch[]) => {
-        setBatches(data);
-        if (!selectedId && data.length > 0) {
-          const active = data.find((b) => b.status === "ACTIVE") ?? data[0];
+        const list = Array.isArray(data) ? data : [];
+        setBatches(list);
+        if (!selectedId && list.length > 0) {
+          const active = list.find((b) => b.status === "ACTIVE") ?? list[0];
           setSelectedId(active.id);
         }
       })

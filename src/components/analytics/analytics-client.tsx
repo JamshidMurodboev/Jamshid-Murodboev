@@ -118,7 +118,7 @@ export function AnalyticsClient() {
   const { t } = useLanguage();
 
   useEffect(() => {
-    fetch("/api/batches").then((r) => r.json()).then(setBatches).catch(() => {});
+    fetch("/api/batches").then((r) => r.ok ? r.json() : []).then((d) => setBatches(Array.isArray(d) ? d : [])).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -126,8 +126,8 @@ export function AnalyticsClient() {
     const params = new URLSearchParams();
     if (batchFilter !== "all") params.set("batchId", batchFilter);
     fetch(`/api/analytics?${params}`)
-      .then((r) => r.json())
-      .then(setData)
+      .then((r) => r.ok ? r.json() : null)
+      .then((d) => setData(d ?? null))
       .finally(() => setLoading(false));
   }, [batchFilter]);
 
