@@ -223,7 +223,7 @@ function ExportLayout({
   }
 
   return (
-    <div style={{ width: 1600, background: "#faf7f2", color: "#1a1a1a", fontFamily: "'Segoe UI', Arial, sans-serif", padding: "30px 36px 24px", boxSizing: "border-box" }}>
+    <div style={{ width: 1600, background: "#faf7f2", color: "#1a1a1a", fontFamily: "'Segoe UI', Arial, sans-serif", padding: "30px 36px 48px", boxSizing: "border-box" }}>
       <div style={{ marginBottom: 16 }}>
         <div style={{ fontSize: 26, fontWeight: 700, color: "#1a1a1a" }}>{t.attendance.title}</div>
         <div style={{ fontSize: 17, color: "#555", marginTop: 4 }}>{batchName}</div>
