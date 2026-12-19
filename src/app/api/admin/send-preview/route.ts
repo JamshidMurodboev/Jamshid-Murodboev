@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { formatDate, formatCurrency } from "@/lib/utils";
+import { computeDiscount } from "@/lib/payment-utils";
 
 function fill(template: string, vars: Record<string, string>): string {
   return template.replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] ?? `{{${k}}}`);
@@ -9,8 +10,6 @@ function fill(template: string, vars: Record<string, string>): string {
 
 const STATUS_NOTE = '\n\n🔄 Yangilangan holatni ko\'rish uchun "Mening Holatim" tugmasini bosing.';
 
-const DEFAULT_PAYMENT_TEMPLATE =
-  "💳 <b>To'lov eslatmasi</b>\n\nAssalomu Alaykum, <b>{{name}}</b>!\n\nKeyingi to'lovingiz:\n• Jami summa: <b>{{totalDue}}</b>\n• To'langan: <b>{{paid}}</b>\n• Qoldiq: <b>{{amount}}</b>\n• Muddat: <b>{{date}}</b>\n\n📩 To'lovni amalga oshirgach, chekni {{teacher}} ga yuboring!";
 const DEFAULT_TASK_TODAY =
   "🚨 <b>Bugun muddati!</b>\n\n📚 <b>{{lesson}}</b> uchun vazifa bugun topshirilishi kerak.\n\n📩 Iltimos, vazifangizni {{teacher}} ga yuboring!";
 const DEFAULT_TASK_TOMORROW =
@@ -40,10 +39,12 @@ async function fetchStudents(filter: string) {
       id: true,
       fullName: true,
       telegramChatId: true,
+      discountAmount: true,
+      discountType: { select: { discountValue: true, isPercentage: true } },
+      package: { select: { listPrice: true } },
       payments: {
-        where: { status: { in: ["PENDING", "OVERDUE"] } },
         orderBy: { dueDate: "asc" },
-        take: 1,
+        select: { amountDue: true, amountPaid: true, dueDate: true, status: true },
       },
       marks: {
         include: {
@@ -87,20 +88,52 @@ export async function POST(req: Request) {
 
   for (const s of students) {
     if (body.type === "payment") {
-      const p = s.payments[0];
-      if (!p) {
+      if (s.payments.length === 0) {
         rows.push({ id: s.id, fullName: s.fullName, chatId: s.telegramChatId, messages: [], skipReason: "To'lov ma'lumoti yo'q" });
         continue;
       }
-      const tpl = settings.payment_template ?? DEFAULT_PAYMENT_TEMPLATE;
-      const msg = fill(tpl, {
-        name: s.fullName,
-        totalDue: formatCurrency(p.amountDue),
-        paid: formatCurrency(p.amountPaid),
-        amount: formatCurrency(p.amountDue - p.amountPaid),
-        date: formatDate(p.dueDate),
-        teacher,
-      }) + STATUS_NOTE;
+
+      // Compute effective totals with case-aware discount logic
+      const listPrice = s.package?.listPrice;
+      const rawDiscount = computeDiscount(s.discountType, s.discountAmount);
+      const sumAmountDue = s.payments.reduce((sum, p) => sum + p.amountDue, 0);
+
+      let effectiveDue: number;
+      if (sumAmountDue === 0) {
+        effectiveDue = Math.max(0, (listPrice ?? 0) - rawDiscount);
+      } else if (listPrice && Math.abs(sumAmountDue - listPrice) < 500) {
+        // Case 1: amountDue ≈ listPrice — discount not yet applied to payments
+        effectiveDue = Math.max(0, sumAmountDue - rawDiscount);
+      } else {
+        // Case 2/3: discount already baked in or extra fees — use as-is
+        effectiveDue = sumAmountDue;
+      }
+
+      const totalPaid = s.payments.reduce((sum, p) => sum + p.amountPaid, 0);
+      const remaining = Math.max(0, effectiveDue - totalPaid);
+      const discountAmt = listPrice && listPrice > effectiveDue ? listPrice - effectiveDue : 0;
+
+      if (remaining === 0) {
+        rows.push({ id: s.id, fullName: s.fullName, chatId: s.telegramChatId, messages: [], skipReason: "To'liq to'langan" });
+        continue;
+      }
+
+      // Next pending/overdue payment for the deadline date
+      const nextPayment = s.payments.find((p) => p.status === "PENDING" || p.status === "OVERDUE");
+      const dueDate = nextPayment?.dueDate ?? s.payments[s.payments.length - 1].dueDate;
+
+      // Build message with full breakdown
+      const discountLine = discountAmt > 0
+        ? `\n• Chegirma: <b>-${formatCurrency(discountAmt)}</b>`
+        : "";
+      const listPriceLine = discountAmt > 0
+        ? `\n• Asl narx: <b>${formatCurrency(listPrice ?? sumAmountDue)}</b>`
+        : "";
+
+      const msg =
+        `💳 <b>To'lov eslatmasi</b>\n\nAssalomu Alaykum, <b>${s.fullName}</b>!\n\nTo'lov ma'lumoti:${listPriceLine}${discountLine}\n• To'lov miqdori: <b>${formatCurrency(effectiveDue)}</b>\n• To'langan: <b>${formatCurrency(totalPaid)}</b>\n• Qoldiq: <b>${formatCurrency(remaining)}</b>\n• Muddat: <b>${formatDate(dueDate)}</b>\n\n📩 To'lovni amalga oshirgach, chekni ${teacher} ga yuboring!` +
+        STATUS_NOTE;
+
       rows.push({ id: s.id, fullName: s.fullName, chatId: s.telegramChatId, messages: [msg], skipReason: null });
     } else if (body.type === "task") {
       const taskDays = (settings.task_reminder_days ?? "0,1,3")
