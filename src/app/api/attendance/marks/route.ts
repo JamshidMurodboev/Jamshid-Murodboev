@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireSession, requireAdmin } from "@/lib/auth";
+import { sendTelegramMessage } from "@/lib/telegram";
 
 export async function GET(req: Request) {
   try {
@@ -19,6 +20,15 @@ export async function GET(req: Request) {
   }
 }
 
+type MarkVal = "done" | "missed" | "excused" | null;
+
+function markLabel(v: MarkVal): string {
+  if (v === "done") return "✅ Bajarildi";
+  if (v === "missed") return "❌ Bajarilmadi";
+  if (v === "excused") return "⚠️ Uzurli";
+  return "— (tozalandi)";
+}
+
 export async function PUT(req: Request) {
   try {
     const session = await requireAdmin();
@@ -26,6 +36,22 @@ export async function PUT(req: Request) {
     if (!lessonId || !studentId) {
       return NextResponse.json({ error: "lessonId and studentId required" }, { status: 400 });
     }
+
+    // Fetch old mark + related data for change detection
+    const [oldMark, lesson, student] = await Promise.all([
+      db.mark.findUnique({
+        where: { lessonId_studentId: { lessonId, studentId } },
+        select: { attendance: true, assignment: true, assignment2: true, assignment3: true },
+      }),
+      db.lesson.findUnique({
+        where: { id: lessonId },
+        select: { number: true, title: true, dueDate: true, assignmentCount: true },
+      }),
+      db.student.findUnique({
+        where: { id: studentId },
+        select: { fullName: true, telegramChatId: true },
+      }),
+    ]);
 
     const mark = await db.mark.upsert({
       where: { lessonId_studentId: { lessonId, studentId } },
@@ -47,6 +73,40 @@ export async function PUT(req: Request) {
       },
       select: { id: true, lessonId: true, studentId: true, attendance: true, assignment: true, assignment2: true, assignment3: true },
     });
+
+    // Send Telegram notification if student is connected and something changed
+    if (student?.telegramChatId && lesson) {
+      const lessonName = lesson.title ?? `${lesson.number}-dars`;
+      const dateStr = lesson.dueDate
+        ? new Date(lesson.dueDate).toLocaleDateString("uz-UZ", { day: "2-digit", month: "long", year: "numeric" })
+        : null;
+      const lessonLine = dateStr ? `${lessonName} (${dateStr})` : lessonName;
+
+      const changes: string[] = [];
+
+      if ((attendance ?? null) !== (oldMark?.attendance ?? null)) {
+        changes.push(`📅 <b>Davomat</b> — ${lessonLine}\n   ${markLabel(attendance ?? null)}`);
+      }
+      if ((assignment ?? null) !== (oldMark?.assignment ?? null)) {
+        changes.push(`📌 <b>Topshiriq</b> — ${lessonLine}\n   ${markLabel(assignment ?? null)}`);
+      }
+      if ((lesson.assignmentCount ?? 0) >= 2 && (assignment2 ?? null) !== (oldMark?.assignment2 ?? null)) {
+        changes.push(`📌 <b>Topshiriq 2</b> — ${lessonLine}\n   ${markLabel(assignment2 ?? null)}`);
+      }
+      if ((lesson.assignmentCount ?? 0) >= 3 && (assignment3 ?? null) !== (oldMark?.assignment3 ?? null)) {
+        changes.push(`📌 <b>Topshiriq 3</b> — ${lessonLine}\n   ${markLabel(assignment3 ?? null)}`);
+      }
+
+      if (changes.length > 0) {
+        const msg =
+          `🔔 <b>Baholash yangilandi</b>\n\n` +
+          changes.join("\n\n") +
+          `\n\n🔄 To'liq holatni ko'rish uchun "Mening Holatim" tugmasini bosing.`;
+        // Fire-and-forget — don't block response
+        sendTelegramMessage(student.telegramChatId, msg).catch(() => {});
+      }
+    }
+
     return NextResponse.json(mark);
   } catch {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });

@@ -159,22 +159,27 @@ async function sendStudentStatus(chatId: string) {
   // ── Payment balance ────────────────────────────────────────────────────────
   const totalDue = student.payments.reduce((s, p) => s + p.amountDue, 0);
   const totalPaid = student.payments.reduce((s, p) => s + p.amountPaid, 0);
-  const balance = totalDue - totalPaid;
+
+  // Compute discount amount
+  let discountAmt = 0;
+  if (student.discountType?.isPercentage) {
+    discountAmt = student.discountAmount ?? (totalDue * student.discountType.discountValue) / 100;
+  } else if (student.discountAmount) {
+    discountAmt = student.discountAmount;
+  }
+  const effectiveDue = Math.max(0, totalDue - discountAmt);
+  const balance = Math.max(0, effectiveDue - totalPaid);
 
   lines.push("💳 <b>To'lov holati:</b>");
   if (totalDue === 0) {
     lines.push("• To'lov ma'lumoti yo'q");
   } else {
     lines.push(`• Jami: ${formatCurrency(totalDue)}`);
-    if (student.discountType || student.discountAmount) {
-      if (student.discountType?.isPercentage) {
-        const pct = student.discountType.discountValue;
-        const amt = student.discountAmount ?? (totalDue * pct) / 100;
-        lines.push(`• Chegirma: ${student.discountType.name} (${pct}%) — −${formatCurrency(amt)}`);
-      } else if (student.discountAmount) {
-        const name = student.discountType?.name ?? "Chegirma";
-        lines.push(`• Chegirma: ${name} — −${formatCurrency(student.discountAmount)}`);
-      }
+    if (discountAmt > 0) {
+      const name = student.discountType?.name ?? "Chegirma";
+      const pctStr = student.discountType?.isPercentage ? ` (${student.discountType.discountValue}%)` : "";
+      lines.push(`• Chegirma: ${name}${pctStr} — −${formatCurrency(discountAmt)}`);
+      lines.push(`• To'lash kerak: ${formatCurrency(effectiveDue)}`);
     }
     lines.push(`• To'langan: ${formatCurrency(totalPaid)}`);
     lines.push(`• Qoldiq: <b>${formatCurrency(balance)}</b>`);

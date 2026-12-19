@@ -860,7 +860,7 @@ export function AttendanceTable({
       )}
 
       {/* Export layout — moved on-screen during capture, hidden behind overlay */}
-      <div ref={exportRef} aria-hidden="true" style={{ position: "fixed", top: 0, left: "-9999px", width: 1920, height: 1080, pointerEvents: "none", fontFamily: "'Segoe UI', Arial, sans-serif", zIndex: 1 }}>
+      <div ref={exportRef} aria-hidden="true" style={{ position: "fixed", top: 0, left: "-9999px", width: 1920, pointerEvents: "none", fontFamily: "'Segoe UI', Arial, sans-serif", zIndex: 1 }}>
         <ExportLayout lessons={lessons} students={students} marks={marks} batchName={batchName} maxMissed={maxMissed} maxExcused={maxExcused} noteText={noteText} />
       </div>
 
