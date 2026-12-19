@@ -95,6 +95,7 @@ async function sendStudentStatus(chatId: string) {
       marks: {
         include: { lesson: { select: { number: true, title: true, dueDate: true, assignmentCount: true } } },
       },
+      discountType: true,
     },
   });
 
@@ -165,12 +166,22 @@ async function sendStudentStatus(chatId: string) {
     lines.push("• To'lov ma'lumoti yo'q");
   } else {
     lines.push(`• Jami: ${formatCurrency(totalDue)}`);
+    if (student.discountType || student.discountAmount) {
+      if (student.discountType?.isPercentage) {
+        const pct = student.discountType.discountValue;
+        const amt = student.discountAmount ?? (totalDue * pct) / 100;
+        lines.push(`• Chegirma: ${student.discountType.name} (${pct}%) — −${formatCurrency(amt)}`);
+      } else if (student.discountAmount) {
+        const name = student.discountType?.name ?? "Chegirma";
+        lines.push(`• Chegirma: ${name} — −${formatCurrency(student.discountAmount)}`);
+      }
+    }
     lines.push(`• To'langan: ${formatCurrency(totalPaid)}`);
     lines.push(`• Qoldiq: <b>${formatCurrency(balance)}</b>`);
 
     const nextPending = student.payments.find((p) => p.status !== "PAID");
     if (nextPending) {
-      lines.push(`• Keyingi muddat: ${formatDate(nextPending.dueDate)}`);
+      lines.push(`• To'lov uchun oxirgi muddat: ${formatDate(nextPending.dueDate)}`);
     }
   }
   lines.push("");

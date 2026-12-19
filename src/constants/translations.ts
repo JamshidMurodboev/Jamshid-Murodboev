@@ -51,6 +51,7 @@ export const TRANSLATIONS = {
       students: "Talabalar",
       attendance: "Davomat",
       payments: "To'lovlar",
+      send: "Xabar yuborish",
       settings: "Sozlamalar",
     },
     header: {
@@ -344,6 +345,7 @@ export const TRANSLATIONS = {
       students: "Студенты",
       attendance: "Посещаемость",
       payments: "Платежи",
+      send: "Отправить сообщение",
       settings: "Настройки",
     },
     header: {

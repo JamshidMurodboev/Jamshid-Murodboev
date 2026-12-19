@@ -4,7 +4,7 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard, Users, BookOpen, CreditCard, Settings,
-  LogOut, X, BarChart3, ClipboardList,
+  LogOut, X, BarChart3, ClipboardList, Send,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,7 @@ function SidebarContent({ onClose }: { onClose?: () => void }) {
     { href: "/students", label: t.sidebar.students, icon: Users },
     { href: "/attendance", label: t.sidebar.attendance, icon: ClipboardList },
     { href: "/payments", label: t.sidebar.payments, icon: CreditCard },
+    { href: "/send", label: t.sidebar.send, icon: Send },
     { href: "/settings", label: t.sidebar.settings, icon: Settings },
   ];
 
