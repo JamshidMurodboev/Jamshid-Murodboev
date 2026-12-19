@@ -50,9 +50,7 @@ const STATUS_VARIANT: Record<string, "success" | "warning" | "destructive"> = {
 function discountLabel(student: StudentInfo): string {
   const parts: string[] = [];
   if (student.discountType) {
-    const dt = student.discountType;
-    const val = dt.isPercentage ? `${dt.discountValue}%` : formatCurrency(dt.discountValue);
-    parts.push(`${dt.name} (${val})`);
+    parts.push(student.discountType.name);
   }
   if (student.scholarships.length > 0) {
     parts.push(student.scholarships.map((s) => s.scholarship.shortCode).join(", "));
