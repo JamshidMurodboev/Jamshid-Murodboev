@@ -195,14 +195,29 @@ async function sendStudentStatus(chatId: string) {
   lines.push(`• Uzurli: ${excusedCount} ta`);
 
   if (missedLessons.length > 0) {
-    lines.push(`\n<i>Qoldirilgan darslar:</i>`);
+    lines.push("");
+    lines.push(`❌ <b>Qoldirilgan darslar (${missedLessons.length}):</b>`);
     missedLessons.slice(0, 6).forEach((l) => lines.push(`  — ${l}`));
     if (missedLessons.length > 6) lines.push(`  ... va yana ${missedLessons.length - 6} ta`);
   }
   if (excusedLessons.length > 0) {
-    lines.push(`\n<i>Uzurli darslar:</i>`);
+    lines.push("");
+    lines.push(`⚠️ <b>Uzurli darslar (${excusedLessons.length}):</b>`);
     excusedLessons.slice(0, 6).forEach((l) => lines.push(`  — ${l}`));
     if (excusedLessons.length > 6) lines.push(`  ... va yana ${excusedLessons.length - 6} ta`);
+  }
+
+  // ── Threshold warnings ─────────────────────────────────────────────────────
+  const warnings: string[] = [];
+  if (assignExcused.length >= 2)
+    warnings.push(`⚠️ Sizda <b>${assignExcused.length} ta uzurli topshiriq</b> bor — o'qituvchi bilan gaplashing!`);
+  if (missedCount >= 2)
+    warnings.push(`🚨 Sizda <b>${missedCount} ta qoldirilgan dars</b> bor — davomat yaxshilanishi kerak!`);
+
+  if (warnings.length > 0) {
+    lines.push("\n" + "─".repeat(28));
+    lines.push("🔔 <b>Diqqat:</b>");
+    warnings.forEach((w) => lines.push(`  ${w}`));
   }
 
   const settingsRows = await db.appSetting.findMany({ where: { key: "teacher_handle" } });
