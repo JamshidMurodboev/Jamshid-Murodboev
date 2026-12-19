@@ -212,26 +212,54 @@ export async function exportExcel(data: ExportData) {
 
 // ─── PNG / PDF ────────────────────────────────────────────────────────────────
 
+function captureSize(node: HTMLElement): { w: number; h: number } {
+  // Use the inner ExportLayout element's scroll dimensions rather than the outer
+  // fixed-position wrapper (which may be wider than the viewport and thus only
+  // partially painted by the browser). scrollWidth/scrollHeight capture any
+  // horizontal overflow in the table, so long tables are never clipped.
+  const inner = node.firstElementChild as HTMLElement | null;
+  const w = inner
+    ? Math.max(inner.scrollWidth, inner.offsetWidth)
+    : Math.max(node.scrollWidth, node.offsetWidth);
+  const h = inner
+    ? Math.max(inner.scrollHeight, inner.offsetHeight)
+    : Math.max(node.scrollHeight, node.offsetHeight);
+  return { w, h };
+}
+
 export async function exportPng(node: HTMLElement): Promise<void> {
   await waitForFonts();
-  const dataUrl = await toPng(node, { pixelRatio: 2, cacheBust: true });
+  const { w, h } = captureSize(node);
+  const dataUrl = await toPng(node, {
+    pixelRatio: 2,
+    cacheBust: true,
+    width: w,
+    height: h,
+    style: { overflow: "visible" },
+  });
   download(dataUrlToBlob(dataUrl), `davomat-${todayStr()}.png`);
 }
 
 export async function exportPdf(node: HTMLElement): Promise<void> {
   await waitForFonts();
-  const dataUrl = await toPng(node, { pixelRatio: 2, cacheBust: true });
+  const { w, h } = captureSize(node);
+  const dataUrl = await toPng(node, {
+    pixelRatio: 2,
+    cacheBust: true,
+    width: w,
+    height: h,
+    style: { overflow: "visible" },
+  });
+
   const img = new Image();
   img.src = dataUrl;
   await new Promise<void>((r) => { img.onload = () => r(); });
 
   // Size the PDF page to match content at screen resolution (96 dpi).
-  // This keeps text the same physical size as on screen — no squishing to A4.
+  // w/h are the logical pixel dimensions; the image is 2× due to pixelRatio=2.
   const mmPerPx = 25.4 / 96;
-  const logicalW = img.naturalWidth / 2;  // undo pixelRatio=2
-  const logicalH = img.naturalHeight / 2;
-  const pdfW = logicalW * mmPerPx;
-  const pdfH = logicalH * mmPerPx;
+  const pdfW = w * mmPerPx;
+  const pdfH = h * mmPerPx;
 
   const pdf = new jsPDF({ unit: "mm", format: [pdfW, pdfH] });
   pdf.addImage(dataUrl, "PNG", 0, 0, pdfW, pdfH);
