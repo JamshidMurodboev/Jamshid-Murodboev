@@ -312,11 +312,24 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
   if (!student) return <div className="text-muted-foreground">{t.students.studentNotFound}</div>;
 
   const sumAmountDue = student.payments.reduce((sum, p) => sum + p.amountDue, 0);
-  const totalDue = student.package?.listPrice ?? sumAmountDue;
+  const listPrice = student.package?.listPrice;
   const totalPaid = student.payments.reduce((sum, p) => sum + p.amountPaid, 0);
   const isFreeStudent = !student.package && student.payments.length === 0;
-  const discountAmt = computeDiscount(student.discountType, student.discountAmount, totalDue);
-  const effectiveDue = Math.max(0, totalDue - discountAmt);
+  const rawDiscount = computeDiscount(student.discountType, student.discountAmount, listPrice ?? sumAmountDue);
+
+  let effectiveDue: number;
+  if (sumAmountDue === 0) {
+    // No payments yet — use listPrice minus discount
+    effectiveDue = Math.max(0, (listPrice ?? 0) - rawDiscount);
+  } else if (listPrice && Math.abs(sumAmountDue - listPrice) < 500) {
+    // Case 1: amountDue ≈ listPrice — discount not yet applied to amountDue
+    effectiveDue = Math.max(0, sumAmountDue - rawDiscount);
+  } else {
+    // Case 2 & 3: discount already applied OR extra fees — use sumAmountDue as effective
+    effectiveDue = sumAmountDue;
+  }
+  // Displayed discount: what was actually deducted from listPrice
+  const discountAmt = listPrice && listPrice > effectiveDue ? listPrice - effectiveDue : 0;
   const totalBalance = Math.max(0, effectiveDue - totalPaid);
 
   const initials = student.fullName.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2);
@@ -453,13 +466,19 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
               </div>
             ) : (
               <>
-                {discountAmt > 0 && <Row label="Asl narx" value={formatCurrency(totalDue)} />}
+                {discountAmt > 0 && <Row label="Asl narx" value={formatCurrency(listPrice ?? sumAmountDue)} />}
                 {discountAmt > 0 && (
                   <Row label="Chegirma">
                     <span className="text-violet-700 dark:text-violet-400">−{formatCurrency(discountAmt)}</span>
                   </Row>
                 )}
-                <Row label={t.payments.amountDue} value={effectiveDue > 0 ? formatCurrency(effectiveDue) : undefined} />
+                {effectiveDue > 0 ? (
+                  <Row label={t.payments.amountDue} value={formatCurrency(effectiveDue)} />
+                ) : discountAmt > 0 ? (
+                  <Row label={t.payments.amountDue}>
+                    <Badge className="bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400">Bepul</Badge>
+                  </Row>
+                ) : null}
                 <Row label={t.payments.paid} value={totalPaid > 0 ? formatCurrency(totalPaid) : undefined} />
                 {effectiveDue > 0 && (
                   <Row label={t.students.balance}>

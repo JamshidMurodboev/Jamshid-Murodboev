@@ -271,9 +271,12 @@ export function StudentsClient() {
   const isFreeStudent = (s: Student) => !s.package && s.payments.length === 0;
 
   const effectivePrice = (s: Student): number => {
-    const basePrice = s.package?.listPrice ?? s.payments.reduce((sum, p) => sum + p.amountDue, 0);
-    const discountAmt = computeDiscount(s.discountType, s.discountAmount, basePrice);
-    return Math.max(0, basePrice - discountAmt);
+    const sumAmountDue = s.payments.reduce((sum, p) => sum + p.amountDue, 0);
+    const lp = s.package?.listPrice;
+    const rawDiscount = computeDiscount(s.discountType, s.discountAmount, lp ?? sumAmountDue);
+    if (sumAmountDue === 0) return Math.max(0, (lp ?? 0) - rawDiscount);
+    if (lp && Math.abs(sumAmountDue - lp) < 500) return Math.max(0, sumAmountDue - rawDiscount);
+    return sumAmountDue;
   };
 
   const balance = (s: Student) => {
@@ -464,8 +467,11 @@ export function StudentsClient() {
                     ) : <span className="text-muted-foreground">—</span>}
                   </TableCell>
                   <TableCell className="text-sm">
-                    {isFreeStudent(s) ? (
-                      <Badge className="bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 text-xs">Bepul</Badge>
+                    {isFreeStudent(s) || (s.package && effectivePrice(s) === 0) ? (
+                      <span className="flex flex-col leading-tight">
+                        {s.package?.listPrice && <span className="line-through text-muted-foreground text-xs">{formatCurrency(s.package.listPrice)}</span>}
+                        <Badge className="bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 text-xs">Bepul</Badge>
+                      </span>
                     ) : s.package?.listPrice && effectivePrice(s) < s.package.listPrice ? (
                       <span className="flex flex-col leading-tight">
                         <span className="line-through text-muted-foreground text-xs">{formatCurrency(s.package.listPrice)}</span>
