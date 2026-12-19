@@ -495,11 +495,7 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
           ) : (
             <div className="space-y-3">
               {student.payments.map((p) => {
-                // Distribute discount proportionally across payment rows
-                const fraction = sumAmountDue > 0 ? p.amountDue / sumAmountDue : 0;
-                const rowDiscount = Math.round(discountAmt * fraction);
-                const rowEffectiveDue = Math.max(0, p.amountDue - rowDiscount);
-                const remaining = Math.max(0, rowEffectiveDue - p.amountPaid);
+                const remaining = Math.max(0, p.amountDue - p.amountPaid);
                 const isExpanded = expandedPaymentId === p.id;
                 return (
                   <div key={p.id} className="rounded-lg border overflow-hidden">
@@ -516,10 +512,7 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
                           </div>
                           <div>
                             <p className="text-xs text-muted-foreground">{t.payments.amountDue}</p>
-                            <p className="font-medium">{formatCurrency(rowEffectiveDue)}</p>
-                            {rowDiscount > 0 && (
-                              <p className="text-[10px] text-muted-foreground line-through">{formatCurrency(p.amountDue)}</p>
-                            )}
+                            <p className="font-medium">{formatCurrency(p.amountDue)}</p>
                           </div>
                           <div>
                             <p className="text-xs text-muted-foreground">{t.payments.paid}</p>
