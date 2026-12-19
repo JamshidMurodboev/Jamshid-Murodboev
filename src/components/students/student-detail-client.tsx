@@ -495,7 +495,12 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
           ) : (
             <div className="space-y-3">
               {student.payments.map((p) => {
-                const remaining = Math.max(0, p.amountDue - p.amountPaid);
+                // Distribute discount proportionally across installments
+                const effectiveRowDue = sumAmountDue > 0
+                  ? Math.round(p.amountDue * effectiveDue / sumAmountDue)
+                  : p.amountDue;
+                const remaining = Math.max(0, effectiveRowDue - p.amountPaid);
+                const effectiveStatus = p.amountPaid >= effectiveRowDue ? "PAID" : p.status;
                 const isExpanded = expandedPaymentId === p.id;
                 return (
                   <div key={p.id} className="rounded-lg border overflow-hidden">
@@ -512,7 +517,7 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
                           </div>
                           <div>
                             <p className="text-xs text-muted-foreground">{t.payments.amountDue}</p>
-                            <p className="font-medium">{formatCurrency(p.amountDue)}</p>
+                            <p className="font-medium">{formatCurrency(effectiveRowDue)}</p>
                           </div>
                           <div>
                             <p className="text-xs text-muted-foreground">{t.payments.paid}</p>
@@ -525,8 +530,8 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
                             </p>
                           </div>
                         </div>
-                        <Badge variant={STATUS_VARIANT[p.status]} className="shrink-0">
-                          {p.status === "PAID" ? t.payments.paid : p.status === "PENDING" ? t.payments.pending : t.payments.overdue}
+                        <Badge variant={STATUS_VARIANT[effectiveStatus]} className="shrink-0">
+                          {effectiveStatus === "PAID" ? t.payments.paid : effectiveStatus === "PENDING" ? t.payments.pending : t.payments.overdue}
                         </Badge>
                       </button>
                       <div className="flex gap-1 shrink-0">
