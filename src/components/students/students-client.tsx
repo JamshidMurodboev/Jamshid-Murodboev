@@ -273,7 +273,7 @@ export function StudentsClient() {
   const effectivePrice = (s: Student): number => {
     const sumAmountDue = s.payments.reduce((sum, p) => sum + p.amountDue, 0);
     const lp = s.package?.listPrice;
-    const rawDiscount = computeDiscount(s.discountType, s.discountAmount, lp ?? sumAmountDue);
+    const rawDiscount = computeDiscount(s.discountType, s.discountAmount);
     if (sumAmountDue === 0) return Math.max(0, (lp ?? 0) - rawDiscount);
     if (lp && Math.abs(sumAmountDue - lp) < 500) return Math.max(0, sumAmountDue - rawDiscount);
     return sumAmountDue;

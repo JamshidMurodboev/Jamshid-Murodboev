@@ -308,8 +308,6 @@ export function SettingsClient({ role }: { role: string }) {
     const body = {
       name: fd.get("name"),
       description: fd.get("description") || null,
-      discountValue: fd.get("discountValue"),
-      isPercentage: fd.get("isPercentage") === "true",
     };
     const url = editingDiscount ? `/api/discount-types/${editingDiscount.id}` : "/api/discount-types";
     const method = editingDiscount ? "PATCH" : "POST";
@@ -451,9 +449,6 @@ export function SettingsClient({ role }: { role: string }) {
                   <div key={d.id} className="flex items-center justify-between rounded-md border p-3">
                     <div>
                       <p className="text-sm font-medium">{d.name}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {d.discountValue}{d.isPercentage ? "%" : " UZS"} {t.payments.discount.toLowerCase()}
-                      </p>
                       {!d.active && <Badge variant="secondary" className="text-xs mt-1">{t.common.inactive}</Badge>}
                     </div>
                     <div className="flex gap-1">
@@ -992,22 +987,6 @@ export function SettingsClient({ role }: { role: string }) {
             <div className="space-y-2">
               <Label htmlFor="d-name">{t.common.name}</Label>
               <Input id="d-name" name="name" defaultValue={editingDiscount?.name ?? ""} required />
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="d-value">{t.settings.discountValue}</Label>
-                <Input id="d-value" name="discountValue" type="number" min={0} defaultValue={editingDiscount?.discountValue ?? ""} required />
-              </div>
-              <div className="space-y-2">
-                <Label>{t.common.status}</Label>
-                <Select name="isPercentage" defaultValue={editingDiscount ? (editingDiscount.isPercentage ? "true" : "false") : "true"}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="true">{t.payments.percentage}</SelectItem>
-                    <SelectItem value="false">{t.payments.fixed}</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
             </div>
             <div className="space-y-2">
               <Label htmlFor="d-desc">{t.payments.description}</Label>

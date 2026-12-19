@@ -315,7 +315,7 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
   const listPrice = student.package?.listPrice;
   const totalPaid = student.payments.reduce((sum, p) => sum + p.amountPaid, 0);
   const isFreeStudent = !student.package && student.payments.length === 0;
-  const rawDiscount = computeDiscount(student.discountType, student.discountAmount, listPrice ?? sumAmountDue);
+  const rawDiscount = computeDiscount(student.discountType, student.discountAmount);
 
   let effectiveDue: number;
   if (sumAmountDue === 0) {

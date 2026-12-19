@@ -107,7 +107,7 @@ export function PaymentsClient() {
   // Effective due for a row: subtract discount when amountDue ≈ listPrice (Case 1)
   const rowEffective = (p: PaymentRow): number => {
     const lp = p.student.package?.listPrice;
-    const raw = computeDiscount(p.student.discountType, p.student.discountAmount, lp ?? p.amountDue);
+    const raw = computeDiscount(p.student.discountType, p.student.discountAmount);
     if (lp && Math.abs(p.amountDue - lp) < 500) return Math.max(0, p.amountDue - raw);
     return p.amountDue;
   };
