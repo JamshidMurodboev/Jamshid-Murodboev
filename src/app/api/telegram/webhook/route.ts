@@ -37,7 +37,7 @@ export async function POST(req: Request) {
         if (linked) {
           await sendTelegramMessage(
             chatId,
-            `Assalomu alaykum, <b>${linked.fullName}</b>! 👋\n\nSiz allaqachon tizimga ulagansiz. Holatini ko'rish uchun quyidagi tugmani bosing.`,
+            `Assalomu alaykum, <b>${linked.fullName}</b>! 👋\n\nSiz allaqachon tizimga ulangansiz. Holatini ko'rish uchun quyidagi tugmani bosing.`,
             STATUS_BUTTON_KEYBOARD,
           );
         } else {
@@ -69,7 +69,7 @@ export async function POST(req: Request) {
 
       await sendTelegramMessage(
         chatId,
-        `✅ Tabriklaymiz, <b>${student.fullName}</b>! Hisobingiz muvaffaqiyatli bog'landi.\n\nQuyidagi tugma orqali holatингizni ko'rishingiz mumkin.`,
+        `✅ Tabriklaymiz, <b>${student.fullName}</b>! Hisobingiz muvaffaqiyatli bog'landi.\n\nQuyidagi tugma orqali holatingizni ko'rishingiz mumkin.`,
         STATUS_BUTTON_KEYBOARD,
       );
       return NextResponse.json({ ok: true });
