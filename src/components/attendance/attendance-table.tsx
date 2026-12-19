@@ -665,10 +665,13 @@ export function AttendanceTable({
       if (type === "excel") { await exportExcel(buildExportData()); return; }
       if ((type === "png" || type === "pdf") && exportRef.current) {
         const el = exportRef.current;
-        // Move element into the viewport so the browser paints its content.
-        // A full-screen overlay (z-index 99999) hides it from the user;
-        // html-to-image captures the element directly by DOM ref, so the
-        // overlay has no effect on the captured image.
+        // Switch from fixed to absolute so the browser paints the full element
+        // width regardless of viewport size. Fixed elements are clipped to the
+        // viewport by the browser's paint engine, so wide tables get cut off.
+        // Absolute elements are part of document layout and always fully painted.
+        // A full-screen overlay (z-index 99999) hides the flicker from the user.
+        el.style.position = "absolute";
+        el.style.top = `${window.scrollY}px`;
         el.style.left = "0";
         el.style.zIndex = "99998";
         setCaptureMode(true);
@@ -677,6 +680,8 @@ export function AttendanceTable({
           if (type === "png") await exportPng(el);
           else await exportPdf(el);
         } finally {
+          el.style.position = "fixed";
+          el.style.top = "0";
           el.style.left = "-9999px";
           el.style.zIndex = "1";
           setCaptureMode(false);

@@ -213,18 +213,23 @@ export async function exportExcel(data: ExportData) {
 // ─── PNG / PDF ────────────────────────────────────────────────────────────────
 
 function captureSize(node: HTMLElement): { w: number; h: number } {
-  // Use the inner ExportLayout element's scroll dimensions rather than the outer
-  // fixed-position wrapper (which may be wider than the viewport and thus only
-  // partially painted by the browser). scrollWidth/scrollHeight capture any
-  // horizontal overflow in the table, so long tables are never clipped.
+  // Use the inner ExportLayout element. The caller switches it to
+  // position:absolute before capture so the browser fully paints it.
+  // We also measure the actual rendered table right edge — the table may be
+  // wider than ExportLayout's CSS width when there are many lesson columns,
+  // and getBoundingClientRect catches that overflow correctly.
   const inner = node.firstElementChild as HTMLElement | null;
-  const w = inner
-    ? Math.max(inner.scrollWidth, inner.offsetWidth)
-    : Math.max(node.scrollWidth, node.offsetWidth);
-  const h = inner
-    ? Math.max(inner.scrollHeight, inner.offsetHeight)
-    : Math.max(node.scrollHeight, node.offsetHeight);
-  return { w, h };
+  if (!inner) {
+    return { w: node.offsetWidth, h: node.offsetHeight };
+  }
+  const innerRect = inner.getBoundingClientRect();
+  let contentRight = inner.offsetWidth;
+  inner.querySelectorAll("table").forEach((t) => {
+    const r = (t as HTMLElement).getBoundingClientRect();
+    contentRight = Math.max(contentRight, Math.ceil(r.right - innerRect.left));
+  });
+  const h = Math.max(inner.scrollHeight, inner.offsetHeight);
+  return { w: contentRight, h };
 }
 
 export async function exportPng(node: HTMLElement): Promise<void> {
