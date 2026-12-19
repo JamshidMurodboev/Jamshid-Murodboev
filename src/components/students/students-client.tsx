@@ -268,11 +268,18 @@ export function StudentsClient() {
       </table>`);
   }
 
+  const isFreeStudent = (s: Student) => !s.package && s.payments.length === 0;
+
+  const effectivePrice = (s: Student): number => {
+    const basePrice = s.package?.listPrice ?? s.payments.reduce((sum, p) => sum + p.amountDue, 0);
+    const discountAmt = computeDiscount(s.discountType, s.discountAmount, basePrice);
+    return Math.max(0, basePrice - discountAmt);
+  };
+
   const balance = (s: Student) => {
-    const totalDue = s.payments.reduce((sum, p) => sum + p.amountDue, 0);
+    if (isFreeStudent(s)) return 0;
     const totalPaid = s.payments.reduce((sum, p) => sum + p.amountPaid, 0);
-    const discountAmt = computeDiscount(s.discountType, s.discountAmount, totalDue);
-    return Math.max(0, Math.max(0, totalDue - discountAmt) - totalPaid);
+    return Math.max(0, effectivePrice(s) - totalPaid);
   };
 
   const allPackages = Array.from(
@@ -414,6 +421,7 @@ export function StudentsClient() {
                 <TableHead>{t.students.scholarships}</TableHead>
                 <TableHead>{t.students.progressStage}</TableHead>
                 <TableHead>{t.students.discountType}</TableHead>
+                <TableHead>Narx</TableHead>
                 <TableHead>{t.students.balance}</TableHead>
               </TableRow>
             </TableHeader>
@@ -455,13 +463,25 @@ export function StudentsClient() {
                       </span>
                     ) : <span className="text-muted-foreground">—</span>}
                   </TableCell>
-                  <TableCell>
-                    {s.payments.length === 0 ? (
-                      <span className="text-muted-foreground">—</span>
-                    ) : (
-                      <span className={`font-medium ${balance(s) > 0 ? "text-destructive" : "text-green-600 dark:text-green-400"}`}>
-                        {balance(s) > 0 ? formatCurrency(balance(s)) : t.payments.paid}
+                  <TableCell className="text-sm">
+                    {isFreeStudent(s) ? (
+                      <Badge className="bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 text-xs">Bepul</Badge>
+                    ) : s.package?.listPrice && effectivePrice(s) < s.package.listPrice ? (
+                      <span className="flex flex-col leading-tight">
+                        <span className="line-through text-muted-foreground text-xs">{formatCurrency(s.package.listPrice)}</span>
+                        <span className="font-medium">{formatCurrency(effectivePrice(s))}</span>
                       </span>
+                    ) : (
+                      <span className="font-medium">{formatCurrency(effectivePrice(s))}</span>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {isFreeStudent(s) ? (
+                      <Badge className="bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 text-xs">Bepul</Badge>
+                    ) : balance(s) > 0 ? (
+                      <span className="font-medium text-destructive">{formatCurrency(balance(s))}</span>
+                    ) : (
+                      <span className="font-medium text-green-600 dark:text-green-400">{t.payments.paid}</span>
                     )}
                   </TableCell>
                 </TableRow>
