@@ -9,7 +9,8 @@ import {
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { ChevronDown, ChevronLeft, ChevronUp, Send, Eye, CheckCircle, AlertCircle, XCircle } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronUp, Send, Eye, CheckCircle, AlertCircle, XCircle, Search, X } from "lucide-react";
+import { Input } from "@/components/ui/input";
 
 interface Batch { id: string; name: string }
 interface Package { id: string; name: string; batch: { name: string } }
@@ -63,6 +64,8 @@ export function SendClient({ batches, packages, scholarships, students }: Props)
   const [result, setResult] = useState<{ sent: number; failed: number } | null>(null);
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
   const [previewFilter, setPreviewFilter] = useState<"all" | "sending" | "skipped">("all");
+  const [studentSearch, setStudentSearch] = useState("");
+  const [recipientSearch, setRecipientSearch] = useState("");
 
   function buildFilter(): string {
     if (filterKind === "batch") return selectedBatch ? `batch:${selectedBatch}` : "all";
@@ -119,6 +122,8 @@ export function SendClient({ batches, packages, scholarships, students }: Props)
     setResult(null);
     setCustomMessage("");
     setExpandedRow(null);
+    setRecipientSearch("");
+    setStudentSearch("");
   }
 
   function toggleStudent(id: string) {
@@ -201,21 +206,41 @@ export function SendClient({ batches, packages, scholarships, students }: Props)
             )}
 
             {filterKind === "students" && (
-              <div className="max-h-60 overflow-y-auto rounded-md border divide-y">
-                {students.map((s) => {
-                  const checked = selectedStudents.includes(s.id);
-                  return (
-                    <label key={s.id} className="flex items-center gap-3 px-3 py-2 cursor-pointer hover:bg-muted/50">
-                      <input type="checkbox" checked={checked} onChange={() => toggleStudent(s.id)} className="h-4 w-4" />
-                      <span className="text-sm">{s.fullName}</span>
-                    </label>
-                  );
-                })}
-                {students.length === 0 && <p className="p-3 text-sm text-muted-foreground">Talabalar topilmadi</p>}
+              <div className="space-y-2">
+                <div className="relative">
+                  <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    placeholder="Talaba ismi bo'yicha qidiring..."
+                    value={studentSearch}
+                    onChange={(e) => setStudentSearch(e.target.value)}
+                    className="pl-8 pr-8"
+                  />
+                  {studentSearch && (
+                    <button onClick={() => setStudentSearch("")} className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground">
+                      <X className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+                <div className="max-h-56 overflow-y-auto rounded-md border divide-y">
+                  {students
+                    .filter((s) => s.fullName.toLowerCase().includes(studentSearch.toLowerCase()))
+                    .map((s) => {
+                      const checked = selectedStudents.includes(s.id);
+                      return (
+                        <label key={s.id} className="flex items-center gap-3 px-3 py-2 cursor-pointer hover:bg-muted/50">
+                          <input type="checkbox" checked={checked} onChange={() => toggleStudent(s.id)} className="h-4 w-4" />
+                          <span className="text-sm">{s.fullName}</span>
+                        </label>
+                      );
+                    })}
+                  {students.filter((s) => s.fullName.toLowerCase().includes(studentSearch.toLowerCase())).length === 0 && (
+                    <p className="p-3 text-sm text-muted-foreground">Talabalar topilmadi</p>
+                  )}
+                </div>
+                {selectedStudents.length > 0 && (
+                  <p className="text-xs text-muted-foreground">{selectedStudents.length} ta talaba tanlandi</p>
+                )}
               </div>
-            )}
-            {filterKind === "students" && selectedStudents.length > 0 && (
-              <p className="text-xs text-muted-foreground">{selectedStudents.length} ta talaba tanlandi</p>
             )}
           </CardContent>
         </Card>
@@ -234,15 +259,18 @@ export function SendClient({ batches, packages, scholarships, students }: Props)
   if (step === "preview" && preview) {
     const sendable = preview.recipients.filter((r) => r.chatId && r.messages.length > 0);
     const skipped = preview.recipients.filter((r) => !r.chatId || r.messages.length === 0);
-    const filteredRecipients =
+    const baseList =
       previewFilter === "sending" ? sendable :
       previewFilter === "skipped" ? skipped :
       preview.recipients;
+    const filteredRecipients = recipientSearch.trim()
+      ? baseList.filter((r) => r.fullName.toLowerCase().includes(recipientSearch.toLowerCase()))
+      : baseList;
 
     return (
       <div className="space-y-5">
         <div className="flex items-center gap-3">
-          <Button variant="ghost" size="sm" onClick={() => setStep("compose")}>
+          <Button variant="ghost" size="sm" onClick={() => { setStep("compose"); setRecipientSearch(""); }}>
             <ChevronLeft className="mr-1 h-4 w-4" /> Orqaga
           </Button>
           <h2 className="font-semibold text-lg">Ko&apos;rib chiqish</h2>
@@ -263,23 +291,39 @@ export function SendClient({ batches, packages, scholarships, students }: Props)
           </Card>
         </div>
 
-        {/* Filter toggle */}
-        <div className="flex gap-2">
-          {(["all", "sending", "skipped"] as const).map((f) => (
-            <button
-              key={f}
-              onClick={() => setPreviewFilter(f)}
-              className={`rounded-full px-3 py-1 text-xs font-medium border transition-colors ${
-                previewFilter === f
-                  ? "bg-primary text-primary-foreground border-primary"
-                  : "border-border bg-muted/40 hover:bg-muted"
-              }`}
-            >
-              {f === "all" && `Barchasi (${preview.total})`}
-              {f === "sending" && `✅ Yuboriladi (${sendable.length})`}
-              {f === "skipped" && `❌ O'tkaziladi (${skipped.length})`}
-            </button>
-          ))}
+        {/* Filter toggle + search */}
+        <div className="flex flex-col sm:flex-row gap-2">
+          <div className="flex gap-2 flex-wrap">
+            {(["all", "sending", "skipped"] as const).map((f) => (
+              <button
+                key={f}
+                onClick={() => setPreviewFilter(f)}
+                className={`rounded-full px-3 py-1 text-xs font-medium border transition-colors ${
+                  previewFilter === f
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "border-border bg-muted/40 hover:bg-muted"
+                }`}
+              >
+                {f === "all" && `Barchasi (${preview.total})`}
+                {f === "sending" && `✅ Yuboriladi (${sendable.length})`}
+                {f === "skipped" && `❌ O'tkaziladi (${skipped.length})`}
+              </button>
+            ))}
+          </div>
+          <div className="relative sm:ml-auto sm:w-56">
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Ism bo'yicha qidiring..."
+              value={recipientSearch}
+              onChange={(e) => setRecipientSearch(e.target.value)}
+              className="pl-8 pr-8 h-8 text-sm"
+            />
+            {recipientSearch && (
+              <button onClick={() => setRecipientSearch("")} className="absolute right-2.5 top-2 text-muted-foreground hover:text-foreground">
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
         </div>
 
         <Card>
