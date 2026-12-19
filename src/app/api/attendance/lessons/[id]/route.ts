@@ -1,0 +1,41 @@
+import { NextResponse } from "next/server";
+import { db } from "@/lib/db";
+import { requireAdmin } from "@/lib/auth";
+
+export async function PATCH(
+  req: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    await requireAdmin();
+    const { id } = await params;
+    const data = await req.json();
+    const lesson = await db.lesson.update({
+      where: { id },
+      data: {
+        ...(data.title !== undefined && { title: data.title || null }),
+        ...(data.order !== undefined && { order: data.order }),
+        ...(data.hasAttendance !== undefined && { hasAttendance: data.hasAttendance }),
+        ...(data.assignmentCount !== undefined && { assignmentCount: Math.max(0, Math.min(3, data.assignmentCount)) }),
+        ...(data.dueDate !== undefined && { dueDate: data.dueDate ? new Date(data.dueDate) : null }),
+      },
+    });
+    return NextResponse.json(lesson);
+  } catch {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+}
+
+export async function DELETE(
+  _req: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    await requireAdmin();
+    const { id } = await params;
+    await db.lesson.delete({ where: { id } });
+    return NextResponse.json({ ok: true });
+  } catch {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+}

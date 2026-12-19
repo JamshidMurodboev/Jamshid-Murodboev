@@ -1,0 +1,16 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron",
+      "schedule": "0 9 * * *"
+    },
+    {
+      "path": "/api/cron/content-digest",
+      "schedule": "0 4 * * *"
+    },
+    {
+      "path": "/api/cron/task-reminders",
+      "schedule": "0 9 * * *"
+    }
+  ]
+}
