@@ -14,6 +14,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import { formatDate, formatCurrency } from "@/lib/utils";
+import { computeDiscount } from "@/lib/payment-utils";
 import { downloadCSV, downloadExcel, openPrintWindow } from "@/lib/export";
 import { useLanguage } from "@/context/lang-context";
 import { CreditCard, AlertCircle, CheckCircle2, Clock, Download, FileSpreadsheet, FileText, Printer, Gift, Search } from "lucide-react";
@@ -103,8 +104,17 @@ export function PaymentsClient() {
   const paymentRows = filteredRows.filter((r) => r.type === "payment");
   const freeRows = filteredRows.filter((r) => r.type === "free");
 
-  const getEffectiveStatus = (p: PaymentRow) =>
-    p.amountDue > 0 && p.amountPaid >= p.amountDue ? "PAID" : p.status;
+  // Effective due for a row: subtract discount when amountDue ≈ listPrice (Case 1)
+  const rowEffective = (p: PaymentRow): number => {
+    const lp = p.student.package?.listPrice;
+    const raw = computeDiscount(p.student.discountType, p.student.discountAmount, lp ?? p.amountDue);
+    if (lp && Math.abs(p.amountDue - lp) < 500) return Math.max(0, p.amountDue - raw);
+    return p.amountDue;
+  };
+  const getEffectiveStatus = (p: PaymentRow) => {
+    const eff = rowEffective(p);
+    return eff > 0 && p.amountPaid >= eff ? "PAID" : p.status;
+  };
   const overdue = paymentRows.filter((p) => getEffectiveStatus(p) === "OVERDUE");
   const paid = paymentRows.filter((p) => getEffectiveStatus(p) === "PAID");
   const pending = paymentRows.filter((p) => getEffectiveStatus(p) === "PENDING");
@@ -227,13 +237,13 @@ export function PaymentsClient() {
           <SummaryTile
             icon={<Clock className="h-4 w-4" />}
             label={`${t.payments.pending} (${pending.length})`}
-            value={formatCurrency(pending.reduce((s, p) => s + Math.max(0, p.amountDue - p.amountPaid), 0))}
+            value={formatCurrency(pending.reduce((s, p) => s + Math.max(0, rowEffective(p) - p.amountPaid), 0))}
             color="amber"
           />
           <SummaryTile
             icon={<AlertCircle className="h-4 w-4" />}
             label={`${t.payments.overdue} (${overdue.length})`}
-            value={formatCurrency(overdue.reduce((s, p) => s + Math.max(0, p.amountDue - p.amountPaid), 0))}
+            value={formatCurrency(overdue.reduce((s, p) => s + Math.max(0, rowEffective(p) - p.amountPaid), 0))}
             color="red"
           />
           <SummaryTile
@@ -285,13 +295,14 @@ export function PaymentsClient() {
             </TableHeader>
             <TableBody>
               {filteredRows.map((p) => {
-                const balance = Math.max(0, p.amountDue - p.amountPaid);
                 const discount = discountLabel(p.student);
                 const isFree = p.type === "free";
-                const hasDiscount = !!(p.student.discountType || p.student.discountAmount);
                 const listPrice = p.student.package?.listPrice;
-                // If fully paid, treat as PAID regardless of stored status
-                const effectiveStatus = p.amountDue > 0 && p.amountPaid >= p.amountDue ? "PAID" : p.status;
+                const effDue = rowEffective(p);
+                const balance = Math.max(0, effDue - p.amountPaid);
+                // Show discount strikethrough when effective due differs from stored amountDue
+                const showDiscount = effDue !== p.amountDue || (listPrice != null && listPrice !== p.amountDue);
+                const effectiveStatus = effDue > 0 && p.amountPaid >= effDue ? "PAID" : p.status;
                 const isOverdue = effectiveStatus === "OVERDUE";
                 return (
                   <TableRow key={p.id} className={isOverdue ? "bg-destructive/5" : isFree ? "bg-emerald-50/40 dark:bg-emerald-900/10" : ""}>
@@ -309,13 +320,13 @@ export function PaymentsClient() {
                     </TableCell>
                     <TableCell>{p.dueDate ? formatDate(p.dueDate) : <span className="text-muted-foreground">—</span>}</TableCell>
                     <TableCell>
-                      {hasDiscount && listPrice && listPrice !== p.amountDue ? (
+                      {showDiscount && listPrice ? (
                         <span className="flex flex-col gap-0.5">
                           <span className="line-through text-muted-foreground text-xs">{formatCurrency(listPrice)}</span>
-                          <span>{formatCurrency(p.amountDue)}</span>
+                          <span>{formatCurrency(effDue)}</span>
                         </span>
                       ) : (
-                        formatCurrency(p.amountDue)
+                        formatCurrency(effDue)
                       )}
                     </TableCell>
                     <TableCell>{formatCurrency(p.amountPaid)}</TableCell>
