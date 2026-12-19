@@ -25,7 +25,7 @@ interface StudentInfo {
   priceCharged?: number | null;
   discountAmount?: number | null;
   batch: { id: string; name: string };
-  package?: { id: string; name: string } | null;
+  package?: { id: string; name: string; listPrice?: number } | null;
   discountType?: { id: string; name: string; discountValue: number; isPercentage: boolean } | null;
   scholarships: { scholarship: { id: string; name: string; shortCode: string } }[];
 }
@@ -103,9 +103,11 @@ export function PaymentsClient() {
   const paymentRows = filteredRows.filter((r) => r.type === "payment");
   const freeRows = filteredRows.filter((r) => r.type === "free");
 
-  const overdue = paymentRows.filter((p) => p.status === "OVERDUE");
-  const paid = paymentRows.filter((p) => p.status === "PAID");
-  const pending = paymentRows.filter((p) => p.status === "PENDING");
+  const getEffectiveStatus = (p: PaymentRow) =>
+    p.amountDue > 0 && p.amountPaid >= p.amountDue ? "PAID" : p.status;
+  const overdue = paymentRows.filter((p) => getEffectiveStatus(p) === "OVERDUE");
+  const paid = paymentRows.filter((p) => getEffectiveStatus(p) === "PAID");
+  const pending = paymentRows.filter((p) => getEffectiveStatus(p) === "PENDING");
   const totalDue = paymentRows.reduce((s, p) => s + p.amountDue, 0);
   const totalPaid = paymentRows.reduce((s, p) => s + p.amountPaid, 0);
 
@@ -286,8 +288,13 @@ export function PaymentsClient() {
                 const balance = Math.max(0, p.amountDue - p.amountPaid);
                 const discount = discountLabel(p.student);
                 const isFree = p.type === "free";
+                const hasDiscount = !!(p.student.discountType || p.student.discountAmount);
+                const listPrice = p.student.package?.listPrice;
+                // If fully paid, treat as PAID regardless of stored status
+                const effectiveStatus = p.amountDue > 0 && p.amountPaid >= p.amountDue ? "PAID" : p.status;
+                const isOverdue = effectiveStatus === "OVERDUE";
                 return (
-                  <TableRow key={p.id} className={p.status === "OVERDUE" ? "bg-destructive/5" : isFree ? "bg-emerald-50/40 dark:bg-emerald-900/10" : ""}>
+                  <TableRow key={p.id} className={isOverdue ? "bg-destructive/5" : isFree ? "bg-emerald-50/40 dark:bg-emerald-900/10" : ""}>
                     <TableCell>
                       <Link href={`/students/${p.student.id}`} className="font-medium hover:underline">
                         {p.student.fullName}
@@ -301,7 +308,16 @@ export function PaymentsClient() {
                         : <span className="text-muted-foreground">—</span>}
                     </TableCell>
                     <TableCell>{p.dueDate ? formatDate(p.dueDate) : <span className="text-muted-foreground">—</span>}</TableCell>
-                    <TableCell>{formatCurrency(p.amountDue)}</TableCell>
+                    <TableCell>
+                      {hasDiscount && listPrice && listPrice !== p.amountDue ? (
+                        <span className="flex flex-col gap-0.5">
+                          <span className="line-through text-muted-foreground text-xs">{formatCurrency(listPrice)}</span>
+                          <span>{formatCurrency(p.amountDue)}</span>
+                        </span>
+                      ) : (
+                        formatCurrency(p.amountDue)
+                      )}
+                    </TableCell>
                     <TableCell>{formatCurrency(p.amountPaid)}</TableCell>
                     <TableCell className={balance > 0 ? "text-destructive font-medium" : "text-green-600 dark:text-green-400"}>
                       {balance > 0 ? formatCurrency(balance) : "—"}
@@ -310,7 +326,7 @@ export function PaymentsClient() {
                     <TableCell>
                       {isFree
                         ? <Badge className="bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400">FREE</Badge>
-                        : <Badge variant={STATUS_VARIANT[p.status]}>{p.status}</Badge>}
+                        : <Badge variant={STATUS_VARIANT[effectiveStatus]}>{effectiveStatus}</Badge>}
                     </TableCell>
                   </TableRow>
                 );

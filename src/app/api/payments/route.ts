@@ -19,7 +19,7 @@ export async function GET(req: Request) {
 
     const studentInclude = {
       batch: { select: { id: true, name: true } },
-      package: { select: { id: true, name: true } },
+      package: { select: { id: true, name: true, listPrice: true } },
       discountType: { select: { id: true, name: true, discountValue: true, isPercentage: true } },
       discountAmount: true,
       scholarships: {
