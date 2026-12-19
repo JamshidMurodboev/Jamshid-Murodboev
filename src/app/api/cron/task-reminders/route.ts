@@ -23,13 +23,7 @@ export async function GET(req: Request) {
   const settingsRows = await db.appSetting.findMany();
   const settings = Object.fromEntries(settingsRows.map((s) => [s.key, s.value]));
 
-  // Run only at the configured UTC hour
-  const cronHour = parseInt(settings.cron_hour ?? "9", 10);
   const now = new Date();
-  if (now.getUTCHours() !== cronHour) {
-    return NextResponse.json({ skipped: true, reason: `Not configured hour (want ${cronHour}, got ${now.getUTCHours()})` });
-  }
-
   const teacher = settings.teacher_handle ?? "@jamshid_bilan";
   const taskDays = (settings.task_reminder_days ?? "0,1,3")
     .split(",")

@@ -186,7 +186,6 @@ export function SettingsClient({ role }: { role: string }) {
         telegram_alert_days_before: alertDays,
         weekly_summary_enabled: String(weeklyEnabled),
         weekly_summary_day: weeklyDay,
-        cron_hour: cronHour,
         teacher_handle: teacherHandle,
         task_reminder_days: taskDays.join(","),
         payment_template: paymentTemplate,
@@ -663,29 +662,18 @@ export function SettingsClient({ role }: { role: string }) {
                 <CardTitle className="text-base">⏰ Jadval va sozlamalar</CardTitle>
               </CardHeader>
               <CardContent className="space-y-5">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1">
-                    <Label htmlFor="cronHour">Eslatma vaqti (UTC soat, 0–23)</Label>
-                    <Input
-                      id="cronHour"
-                      type="number"
-                      min={0} max={23}
-                      value={cronHour}
-                      onChange={(e) => setCronHour(e.target.value)}
-                      className="w-24"
-                    />
-                    <p className="text-xs text-muted-foreground">Hozir UTC: {new Date().getUTCHours()}:xx</p>
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="teacherHandle">O&apos;qituvchi Telegram</Label>
-                    <Input
-                      id="teacherHandle"
-                      value={teacherHandle}
-                      onChange={(e) => setTeacherHandle(e.target.value)}
-                      placeholder="@username"
-                      className="w-48"
-                    />
-                  </div>
+                <div className="rounded-md bg-muted/50 border px-3 py-2 text-xs text-muted-foreground">
+                  ℹ️ Eslatmalar har kuni soat <b>09:00 UTC</b> da yuboriladi (Vercel Hobby plan — kunlik jadval).
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="teacherHandle">O&apos;qituvchi Telegram</Label>
+                  <Input
+                    id="teacherHandle"
+                    value={teacherHandle}
+                    onChange={(e) => setTeacherHandle(e.target.value)}
+                    placeholder="@username"
+                    className="w-48"
+                  />
                 </div>
 
                 <div className="space-y-2 border-t pt-4">

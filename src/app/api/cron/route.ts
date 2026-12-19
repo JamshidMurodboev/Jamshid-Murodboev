@@ -25,13 +25,7 @@ export async function GET(req: Request) {
   const settingsRows = await db.appSetting.findMany();
   const settings = Object.fromEntries(settingsRows.map((s) => [s.key, s.value]));
 
-  // Run only at the configured UTC hour
-  const cronHour = parseInt(settings.cron_hour ?? "9", 10);
   const now = new Date();
-  if (now.getUTCHours() !== cronHour) {
-    return NextResponse.json({ skipped: true, reason: `Not configured hour (want ${cronHour}, got ${now.getUTCHours()})` });
-  }
-
   const daysBefore = parseInt(settings.telegram_alert_days_before ?? "3", 10);
   const teacher = settings.teacher_handle ?? "@jamshid_bilan";
 
