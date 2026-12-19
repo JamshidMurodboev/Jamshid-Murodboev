@@ -106,6 +106,7 @@ async function sendStudentStatus(chatId: string) {
         include: { lesson: { select: { number: true, title: true, dueDate: true, assignmentCount: true } } },
       },
       discountType: true,
+      package: { select: { id: true, name: true, listPrice: true } },
     },
   });
 
@@ -167,13 +168,14 @@ async function sendStudentStatus(chatId: string) {
   }
 
   // ── Payment balance ────────────────────────────────────────────────────────
-  const totalDue = student.payments.reduce((s, p) => s + p.amountDue, 0);
+  const sumAmountDue = student.payments.reduce((s, p) => s + p.amountDue, 0);
+  const totalDue = student.package?.listPrice ?? sumAmountDue;
   const totalPaid = student.payments.reduce((s, p) => s + p.amountPaid, 0);
 
-  // Compute discount amount
+  // Compute discount amount using listPrice as base (not amountDue which may already be discounted)
   let discountAmt = 0;
   if (student.discountType?.isPercentage) {
-    discountAmt = student.discountAmount ?? (totalDue * student.discountType.discountValue) / 100;
+    discountAmt = student.discountAmount ?? Math.round((totalDue * student.discountType.discountValue) / 100);
   } else if (student.discountAmount) {
     discountAmt = student.discountAmount;
   }

@@ -15,7 +15,6 @@ import {
 } from "@/components/ui/table";
 import { formatDate, formatCurrency } from "@/lib/utils";
 import { downloadCSV, downloadExcel, openPrintWindow } from "@/lib/export";
-import { computeDiscount } from "@/lib/payment-utils";
 import { useLanguage } from "@/context/lang-context";
 import { CreditCard, AlertCircle, CheckCircle2, Clock, Download, FileSpreadsheet, FileText, Printer, Gift, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -104,15 +103,10 @@ export function PaymentsClient() {
   const paymentRows = filteredRows.filter((r) => r.type === "payment");
   const freeRows = filteredRows.filter((r) => r.type === "free");
 
-  function rowEffective(p: PaymentRow) {
-    const disc = computeDiscount(p.student.discountType, p.student.discountAmount, p.amountDue);
-    return Math.max(0, p.amountDue - disc);
-  }
-
   const overdue = paymentRows.filter((p) => p.status === "OVERDUE");
   const paid = paymentRows.filter((p) => p.status === "PAID");
   const pending = paymentRows.filter((p) => p.status === "PENDING");
-  const totalDue = paymentRows.reduce((s, p) => s + rowEffective(p), 0);
+  const totalDue = paymentRows.reduce((s, p) => s + p.amountDue, 0);
   const totalPaid = paymentRows.reduce((s, p) => s + p.amountPaid, 0);
 
   function toExportRows() {
@@ -231,13 +225,13 @@ export function PaymentsClient() {
           <SummaryTile
             icon={<Clock className="h-4 w-4" />}
             label={`${t.payments.pending} (${pending.length})`}
-            value={formatCurrency(pending.reduce((s, p) => s + Math.max(0, rowEffective(p) - p.amountPaid), 0))}
+            value={formatCurrency(pending.reduce((s, p) => s + Math.max(0, p.amountDue - p.amountPaid), 0))}
             color="amber"
           />
           <SummaryTile
             icon={<AlertCircle className="h-4 w-4" />}
             label={`${t.payments.overdue} (${overdue.length})`}
-            value={formatCurrency(overdue.reduce((s, p) => s + Math.max(0, rowEffective(p) - p.amountPaid), 0))}
+            value={formatCurrency(overdue.reduce((s, p) => s + Math.max(0, p.amountDue - p.amountPaid), 0))}
             color="red"
           />
           <SummaryTile
@@ -289,8 +283,7 @@ export function PaymentsClient() {
             </TableHeader>
             <TableBody>
               {filteredRows.map((p) => {
-                const effectiveDue = rowEffective(p);
-                const balance = Math.max(0, effectiveDue - p.amountPaid);
+                const balance = Math.max(0, p.amountDue - p.amountPaid);
                 const discount = discountLabel(p.student);
                 const isFree = p.type === "free";
                 return (
@@ -308,14 +301,7 @@ export function PaymentsClient() {
                         : <span className="text-muted-foreground">—</span>}
                     </TableCell>
                     <TableCell>{p.dueDate ? formatDate(p.dueDate) : <span className="text-muted-foreground">—</span>}</TableCell>
-                    <TableCell>
-                      {effectiveDue < p.amountDue ? (
-                        <span className="flex flex-col">
-                          <span className="line-through text-muted-foreground text-xs">{formatCurrency(p.amountDue)}</span>
-                          <span>{formatCurrency(effectiveDue)}</span>
-                        </span>
-                      ) : formatCurrency(p.amountDue)}
-                    </TableCell>
+                    <TableCell>{formatCurrency(p.amountDue)}</TableCell>
                     <TableCell>{formatCurrency(p.amountPaid)}</TableCell>
                     <TableCell className={balance > 0 ? "text-destructive font-medium" : "text-green-600 dark:text-green-400"}>
                       {balance > 0 ? formatCurrency(balance) : "—"}
