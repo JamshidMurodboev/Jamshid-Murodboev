@@ -21,6 +21,7 @@ export async function GET(req: Request) {
       batch: { select: { id: true, name: true } },
       package: { select: { id: true, name: true } },
       discountType: { select: { id: true, name: true, discountValue: true, isPercentage: true } },
+      discountAmount: true,
       scholarships: {
         select: { scholarship: { select: { id: true, name: true, shortCode: true } } },
       },

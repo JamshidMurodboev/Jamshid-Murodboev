@@ -24,6 +24,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChevronLeft, Plus, Pencil, Trash2, GraduationCap, Phone, Calendar } from "lucide-react";
 import { formatDate, formatCurrency } from "@/lib/utils";
+import { computeDiscount } from "@/lib/payment-utils";
 import { useLanguage } from "@/context/lang-context";
 
 interface Installment {
@@ -42,7 +43,7 @@ interface Student {
   batch: { id: string; name: string };
   package?: { id: string; name: string };
   progressStage?: { id: string; name: string };
-  discountType?: { id: string; name: string };
+  discountType?: { id: string; name: string; discountValue: number; isPercentage: boolean };
   discountAmount?: number;
   telegramChatId?: string;
   linkToken?: string;
@@ -312,6 +313,9 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
 
   const totalDue = student.payments.reduce((sum, p) => sum + p.amountDue, 0);
   const totalPaid = student.payments.reduce((sum, p) => sum + p.amountPaid, 0);
+  const discountAmt = computeDiscount(student.discountType, student.discountAmount, totalDue);
+  const effectiveDue = Math.max(0, totalDue - discountAmt);
+  const totalBalance = Math.max(0, effectiveDue - totalPaid);
 
   const initials = student.fullName.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2);
 
@@ -440,9 +444,21 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
         <Card>
           <CardHeader><CardTitle className="text-base">{t.payments.title}</CardTitle></CardHeader>
           <CardContent className="space-y-2 text-sm">
-            <Row label={t.payments.amountDue} value={totalDue > 0 ? formatCurrency(totalDue) : undefined} />
+            {discountAmt > 0 && <Row label="Asl narx" value={formatCurrency(totalDue)} />}
+            {discountAmt > 0 && (
+              <Row label="Chegirma">
+                <span className="text-violet-700 dark:text-violet-400">−{formatCurrency(discountAmt)}</span>
+              </Row>
+            )}
+            <Row label={t.payments.amountDue} value={effectiveDue > 0 ? formatCurrency(effectiveDue) : undefined} />
             <Row label={t.payments.paid} value={totalPaid > 0 ? formatCurrency(totalPaid) : undefined} />
-            {totalDue > 0 && <Row label={t.students.balance} value={formatCurrency(totalDue - totalPaid)} />}
+            {effectiveDue > 0 && (
+              <Row label={t.students.balance}>
+                <span className={totalBalance > 0 ? "text-destructive font-medium" : "text-green-600 dark:text-green-400 font-medium"}>
+                  {totalBalance > 0 ? formatCurrency(totalBalance) : "✓ To'liq to'langan"}
+                </span>
+              </Row>
+            )}
           </CardContent>
         </Card>
       </div>
@@ -455,7 +471,7 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
           <div>
             <CardTitle className="text-base">{t.payments.title}</CardTitle>
             <p className="text-sm text-muted-foreground mt-1">
-              {t.payments.paid} {formatCurrency(totalPaid)} of {formatCurrency(totalDue)}
+              {t.payments.paid} {formatCurrency(totalPaid)} of {formatCurrency(effectiveDue)}
             </p>
           </div>
           <Button size="sm" onClick={() => { setEditingPayment(null); setPayOpen(true); }}>
@@ -468,7 +484,11 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
           ) : (
             <div className="space-y-3">
               {student.payments.map((p) => {
-                const remaining = p.amountDue - p.amountPaid;
+                // Distribute discount proportionally across payment rows
+                const fraction = totalDue > 0 ? p.amountDue / totalDue : 0;
+                const rowDiscount = Math.round(discountAmt * fraction);
+                const rowEffectiveDue = Math.max(0, p.amountDue - rowDiscount);
+                const remaining = Math.max(0, rowEffectiveDue - p.amountPaid);
                 const isExpanded = expandedPaymentId === p.id;
                 return (
                   <div key={p.id} className="rounded-lg border overflow-hidden">
@@ -485,7 +505,10 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
                           </div>
                           <div>
                             <p className="text-xs text-muted-foreground">{t.payments.amountDue}</p>
-                            <p className="font-medium">{formatCurrency(p.amountDue)}</p>
+                            <p className="font-medium">{formatCurrency(rowEffectiveDue)}</p>
+                            {rowDiscount > 0 && (
+                              <p className="text-[10px] text-muted-foreground line-through">{formatCurrency(p.amountDue)}</p>
+                            )}
                           </div>
                           <div>
                             <p className="text-xs text-muted-foreground">{t.payments.paid}</p>

@@ -26,6 +26,7 @@ import {
   FileSpreadsheet, FileText, Printer, X,
 } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
+import { computeDiscount } from "@/lib/payment-utils";
 import { downloadCSV, downloadExcel, openPrintWindow } from "@/lib/export";
 import { useLanguage } from "@/context/lang-context";
 
@@ -33,7 +34,7 @@ interface Batch { id: string; name: string }
 interface Package { id: string; name: string; listPrice: number }
 interface Scholarship { id: string; name: string; shortCode: string }
 interface ProgressStage { id: string; name: string }
-interface DiscountType { id: string; name: string }
+interface DiscountType { id: string; name: string; discountValue: number; isPercentage: boolean }
 interface Payment { amountDue: number; amountPaid: number; status: string }
 interface Student {
   id: string; fullName: string; phone?: string; dob?: string; degree?: string;
@@ -267,7 +268,12 @@ export function StudentsClient() {
       </table>`);
   }
 
-  const balance = (s: Student) => s.payments.reduce((sum, p) => sum + (p.amountDue - p.amountPaid), 0);
+  const balance = (s: Student) => {
+    const totalDue = s.payments.reduce((sum, p) => sum + p.amountDue, 0);
+    const totalPaid = s.payments.reduce((sum, p) => sum + p.amountPaid, 0);
+    const discountAmt = computeDiscount(s.discountType, s.discountAmount, totalDue);
+    return Math.max(0, Math.max(0, totalDue - discountAmt) - totalPaid);
+  };
 
   const allPackages = Array.from(
     new Map(students.filter((s) => s.package).map((s) => [s.package!.name, s.package!])).values()
