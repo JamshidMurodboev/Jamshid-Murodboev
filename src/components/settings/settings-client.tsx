@@ -26,7 +26,7 @@ interface TgStudent { id: string; fullName: string; telegramChatId: string | nul
 interface WebhookInfo { ok: boolean; result?: { url: string; has_custom_certificate: boolean; pending_update_count: number } }
 
 const DEFAULT_PAYMENT_TEMPLATE =
-  "💳 <b>To'lov eslatmasi</b>\n\nSalom, <b>{{name}}</b>!\n\nKeyingi to'lovingiz:\n• Miqdor: <b>{{amount}}</b>\n• Muddat: <b>{{date}}</b>\n\n📩 To'lovni amalga oshirgach, isbotini {{teacher}} ga yuboring!";
+  "💳 <b>To'lov eslatmasi</b>\n\nAssalomu Alaykum, <b>{{name}}</b>!\n\nKeyingi to'lovingiz:\n• Jami summa: <b>{{totalDue}}</b>\n• To'langan: <b>{{paid}}</b>\n• Qoldiq: <b>{{amount}}</b>\n• Muddat: <b>{{date}}</b>\n\n📩 To'lovni amalga oshirgach, chekni {{teacher}} ga yuboring!";
 const DEFAULT_TASK_TODAY =
   "🚨 <b>Bugun muddati!</b>\n\n📚 <b>{{lesson}}</b> uchun vazifa bugun topshirilishi kerak.\n\n📩 Iltimos, vazifangizni {{teacher}} ga yuboring!";
 const DEFAULT_TASK_TOMORROW =
@@ -42,6 +42,8 @@ const DEFAULT_WEEKLY =
 
 const SAMPLE: Record<string, string> = {
   name: "Alisher Yusupov",
+  totalDue: "500,000 UZS",
+  paid: "0 UZS",
   amount: "500,000 UZS",
   date: "15.01.2026",
   teacher: "@jamshid_bilan",
@@ -743,7 +745,7 @@ export function SettingsClient({ role }: { role: string }) {
             {/* Student-facing templates */}
             <TemplateCard
               title="💳 To'lov eslatmasi (Talabaga)"
-              vars={["name", "amount", "date", "teacher"]}
+              vars={["name", "totalDue", "paid", "amount", "date", "teacher"]}
               value={paymentTemplate}
               onChange={setPaymentTemplate}
               teacher={teacherHandle}

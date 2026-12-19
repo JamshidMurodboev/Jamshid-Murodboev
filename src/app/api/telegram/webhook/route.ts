@@ -105,26 +105,54 @@ async function sendStudentStatus(chatId: string) {
 
   const lines: string[] = [`📋 <b>${student.fullName} — Holat</b>\n`];
 
-  // ── Pending tasks ──────────────────────────────────────────────────────────
-  const pendingTasks: string[] = [];
+  // ── Assignments breakdown ──────────────────────────────────────────────────
+  type AssignRow = { lesson: string; fields: string[] };
+  const assignMissed: AssignRow[] = [];
+  const assignExcused: AssignRow[] = [];
+  const assignPending: string[] = [];
+
+  const fieldLabel = (f: string) =>
+    f === "assignment" ? "Topshiriq" : f === "assignment2" ? "Topshiriq 2" : "Topshiriq 3";
+
   for (const mark of student.marks) {
     if (!mark.lesson.assignmentCount || mark.lesson.assignmentCount === 0) continue;
-    const fields = ["assignment", "assignment2", "assignment3"].slice(0, mark.lesson.assignmentCount) as (keyof typeof mark)[];
-    const hasSubmitted = fields.every((f) => mark[f] !== null && mark[f] !== undefined);
-    if (!hasSubmitted) {
-      const lessonName = mark.lesson.title ?? `Dars ${mark.lesson.number}`;
-      const due = mark.lesson.dueDate ? ` (Muddat: ${formatDate(mark.lesson.dueDate)})` : "";
-      pendingTasks.push(`• ${lessonName}${due}`);
-    }
+    const fields = ["assignment", "assignment2", "assignment3"].slice(0, mark.lesson.assignmentCount);
+    const lessonName = mark.lesson.title ?? `Dars ${mark.lesson.number}`;
+    const due = mark.lesson.dueDate ? ` (${formatDate(mark.lesson.dueDate)})` : "";
+
+    const missed = fields.filter((f) => (mark as Record<string, unknown>)[f] === "missed");
+    const excused = fields.filter((f) => (mark as Record<string, unknown>)[f] === "excused");
+    const notDone = fields.filter((f) => {
+      const v = (mark as Record<string, unknown>)[f];
+      return v === null || v === undefined;
+    });
+
+    if (missed.length > 0) assignMissed.push({ lesson: `${lessonName}${due}`, fields: missed.map(fieldLabel) });
+    if (excused.length > 0) assignExcused.push({ lesson: `${lessonName}${due}`, fields: excused.map(fieldLabel) });
+    if (notDone.length > 0) assignPending.push(`• ${lessonName}${due} — ${notDone.map(fieldLabel).join(", ")}`);
   }
 
-  if (pendingTasks.length > 0) {
-    lines.push(`📌 <b>Bajarilmagan vazifalar (${pendingTasks.length}):</b>`);
-    lines.push(...pendingTasks.slice(0, 10));
-    if (pendingTasks.length > 10) lines.push(`  ... va yana ${pendingTasks.length - 10} ta`);
-    lines.push("");
-  } else {
+  if (assignMissed.length === 0 && assignExcused.length === 0 && assignPending.length === 0) {
     lines.push("✅ <b>Barcha vazifalar bajarilgan!</b>\n");
+  } else {
+    if (assignMissed.length > 0) {
+      lines.push(`❌ <b>Qoldirilgan topshiriqlar (${assignMissed.length}):</b>`);
+      assignMissed.slice(0, 8).forEach((r) => lines.push(`  • ${r.lesson} — ${r.fields.join(", ")}`));
+      if (assignMissed.length > 8) lines.push(`  ... va yana ${assignMissed.length - 8} ta`);
+      lines.push("");
+    }
+    if (assignExcused.length > 0) {
+      lines.push(`⚠️ <b>Uzurli topshiriqlar (${assignExcused.length}):</b>`);
+      assignExcused.slice(0, 8).forEach((r) => lines.push(`  • ${r.lesson} — ${r.fields.join(", ")}`));
+      if (assignExcused.length > 8) lines.push(`  ... va yana ${assignExcused.length - 8} ta`);
+      lines.push("");
+    }
+    if (assignPending.length > 0) {
+      lines.push(`📌 <b>Topshirilmagan vazifalar (${assignPending.length}):</b>`);
+      assignPending.slice(0, 8).forEach((l) => lines.push(`  ${l}`));
+      if (assignPending.length > 8) lines.push(`  ... va yana ${assignPending.length - 8} ta`);
+      lines.push("");
+    }
   }
 
   // ── Payment balance ────────────────────────────────────────────────────────
@@ -148,35 +176,38 @@ async function sendStudentStatus(chatId: string) {
   lines.push("");
 
   // ── Attendance ─────────────────────────────────────────────────────────────
-  let attended = 0, missed = 0, excused = 0;
+  let attended = 0, missedCount = 0, excusedCount = 0;
   const missedLessons: string[] = [];
   const excusedLessons: string[] = [];
 
   for (const mark of student.marks) {
     if (!mark.lesson) continue;
     const name = mark.lesson.title ?? `Dars ${mark.lesson.number}`;
+    const dateStr = formatDate(mark.lesson.dueDate ?? null);
     if (mark.attendance === "done") attended++;
-    else if (mark.attendance === "missed") { missed++; missedLessons.push(`${name} (${formatDate(mark.lesson.dueDate ?? null)})`); }
-    else if (mark.attendance === "excused") { excused++; excusedLessons.push(`${name} (${formatDate(mark.lesson.dueDate ?? null)})`); }
+    else if (mark.attendance === "missed") { missedCount++; missedLessons.push(`${name} (${dateStr})`); }
+    else if (mark.attendance === "excused") { excusedCount++; excusedLessons.push(`${name} (${dateStr})`); }
   }
 
   lines.push("📅 <b>Davomat:</b>");
   lines.push(`• Qatnashgan: ${attended} ta`);
-  lines.push(`• Qoldirilgan: ${missed} ta`);
-  lines.push(`• Uzurli: ${excused} ta`);
+  lines.push(`• Qoldirilgan: ${missedCount} ta`);
+  lines.push(`• Uzurli: ${excusedCount} ta`);
 
   if (missedLessons.length > 0) {
     lines.push(`\n<i>Qoldirilgan darslar:</i>`);
-    lines.push(...missedLessons.slice(0, 5).map((l) => `  — ${l}`));
-    if (missedLessons.length > 5) lines.push(`  ... va yana ${missedLessons.length - 5} ta`);
+    missedLessons.slice(0, 6).forEach((l) => lines.push(`  — ${l}`));
+    if (missedLessons.length > 6) lines.push(`  ... va yana ${missedLessons.length - 6} ta`);
   }
   if (excusedLessons.length > 0) {
-    lines.push(`\n<i>Uzurli sabablar:</i>`);
-    lines.push(...excusedLessons.slice(0, 5).map((l) => `  — ${l}`));
-    if (excusedLessons.length > 5) lines.push(`  ... va yana ${excusedLessons.length - 5} ta`);
+    lines.push(`\n<i>Uzurli darslar:</i>`);
+    excusedLessons.slice(0, 6).forEach((l) => lines.push(`  — ${l}`));
+    if (excusedLessons.length > 6) lines.push(`  ... va yana ${excusedLessons.length - 6} ta`);
   }
 
-  lines.push("\n📩 Topshiriqlarni @jamshid_bilan ga yuboring.");
+  const settingsRows = await db.appSetting.findMany({ where: { key: "teacher_handle" } });
+  const teacherHandle = settingsRows[0]?.value ?? "@jamshid_bilan";
+  lines.push(`\n📩 Topshiriqlarni ${teacherHandle} ga yuboring.`);
 
   await sendTelegramMessage(chatId, lines.join("\n"), STATUS_BUTTON_KEYBOARD);
 }

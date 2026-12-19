@@ -4,7 +4,7 @@ import { broadcastToAdmins, sendTelegramMessage, STATUS_BUTTON_KEYBOARD } from "
 import { formatDate, formatCurrency } from "@/lib/utils";
 
 const DEFAULT_PAYMENT_TEMPLATE =
-  "💳 <b>To'lov eslatmasi</b>\n\nSalom, <b>{{name}}</b>!\n\nKeyingi to'lovingiz:\n• Miqdor: <b>{{amount}}</b>\n• Muddat: <b>{{date}}</b>\n\n📩 To'lovni amalga oshirgach, isbotini {{teacher}} ga yuboring!";
+  "💳 <b>To'lov eslatmasi</b>\n\nAssalomu Alaykum, <b>{{name}}</b>!\n\nKeyingi to'lovingiz:\n• Jami summa: <b>{{totalDue}}</b>\n• To'langan: <b>{{paid}}</b>\n• Qoldiq: <b>{{amount}}</b>\n• Muddat: <b>{{date}}</b>\n\n📩 To'lovni amalga oshirgach, chekni {{teacher}} ga yuboring!";
 const DEFAULT_ADMIN_PAYMENT_TEMPLATE =
   "🔔 <b>Yaqinlashayotgan to'lovlar ({{daysBefore}} kun ichida):</b>\n{{lines}}";
 const DEFAULT_ADMIN_OVERDUE_TEMPLATE =
@@ -71,6 +71,8 @@ export async function GET(req: Request) {
       const tplStudent = settings.payment_template ?? DEFAULT_PAYMENT_TEMPLATE;
       const msg = fill(tplStudent, {
         name: p.student.fullName,
+        totalDue: formatCurrency(p.amountDue),
+        paid: formatCurrency(p.amountPaid),
         amount: formatCurrency(p.amountDue - p.amountPaid),
         date: formatDate(p.dueDate),
         teacher,
