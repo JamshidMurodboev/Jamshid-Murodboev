@@ -14,7 +14,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Pencil, Trash2, GripVertical, Copy, Check, RefreshCw, Link, Unlink, Send } from "lucide-react";
+import { Plus, Pencil, Trash2, GripVertical, Copy, Check, RefreshCw, Link, Unlink, Send, Search } from "lucide-react";
 import { useLanguage } from "@/context/lang-context";
 import { ContentPlanSettings } from "@/components/settings/content-plan-settings";
 
@@ -22,7 +22,11 @@ interface Scholarship { id: string; name: string; shortCode: string; active: boo
 interface DiscountType { id: string; name: string; discountValue: number; isPercentage: boolean; active: boolean }
 interface ProgressStage { id: string; name: string; order: number }
 interface AppUser { id: string; name: string; email: string; role: string; telegramChatId?: string }
-interface TgStudent { id: string; fullName: string; telegramChatId: string | null; linkToken: string | null; batch: { name: string } | null }
+interface TgStudent {
+  id: string; fullName: string; telegramChatId: string | null; linkToken: string | null;
+  batch: { id: string; name: string } | null;
+  package: { id: string; name: string } | null;
+}
 interface WebhookInfo { ok: boolean; result?: { url: string; has_custom_certificate: boolean; pending_update_count: number } }
 
 const DEFAULT_PAYMENT_TEMPLATE =
@@ -136,6 +140,11 @@ export function SettingsClient({ role }: { role: string }) {
   const [registeringWebhook, setRegisteringWebhook] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [tgActionLoading, setTgActionLoading] = useState<string | null>(null);
+  const [tgSearch, setTgSearch] = useState("");
+  const [tgFilterStatus, setTgFilterStatus] = useState<"all" | "connected" | "disconnected">("all");
+  const [tgFilterBatch, setTgFilterBatch] = useState("all");
+  const [tgFilterPackage, setTgFilterPackage] = useState("all");
+  const [bulkGenerating, setBulkGenerating] = useState(false);
 
   const [scholarshipOpen, setScholarshipOpen] = useState(false);
   const [discountOpen, setDiscountOpen] = useState(false);
@@ -244,6 +253,24 @@ export function SettingsClient({ role }: { role: string }) {
     navigator.clipboard.writeText(`/start ${token}`);
     setCopiedId(studentId);
     setTimeout(() => setCopiedId(null), 2000);
+  }
+
+  async function bulkGenerateTokens(scope: "all" | "batch" | "package", id?: string) {
+    setBulkGenerating(true);
+    try {
+      const res = await fetch("/api/students/bulk-link-tokens", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scope, id }),
+      });
+      const data = await res.json();
+      toast({ title: `✅ ${data.generated ?? 0} ta talabaga kod yaratildi` });
+      await loadTelegramData();
+    } catch {
+      toast({ title: "❌ Xatolik yuz berdi", variant: "destructive" });
+    } finally {
+      setBulkGenerating(false);
+    }
   }
 
   function toggleTaskDay(day: number) {
@@ -560,17 +587,100 @@ export function SettingsClient({ role }: { role: string }) {
 
             {/* Student Connections Card */}
             <Card>
-              <CardHeader className="flex flex-row items-center justify-between pb-3">
-                <div>
-                  <CardTitle className="text-base">👥 Talabalar ulanishi</CardTitle>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Bog&apos;langan: {tgStudents.filter((s) => s.telegramChatId).length} &nbsp;|&nbsp;
-                    Bog&apos;lanmagan: {tgStudents.filter((s) => !s.telegramChatId).length}
-                  </p>
+              <CardHeader className="pb-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <CardTitle className="text-base">👥 Talabalar ulanishi</CardTitle>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Bog&apos;langan: {tgStudents.filter((s) => s.telegramChatId).length} &nbsp;|&nbsp;
+                      Bog&apos;lanmagan: {tgStudents.filter((s) => !s.telegramChatId).length}
+                    </p>
+                  </div>
+                  <Button size="sm" variant="outline" onClick={loadTelegramData} disabled={tgLoading}>
+                    <RefreshCw className={`h-3.5 w-3.5 ${tgLoading ? "animate-spin" : ""}`} />
+                  </Button>
                 </div>
-                <Button size="sm" variant="outline" onClick={loadTelegramData} disabled={tgLoading}>
-                  <RefreshCw className={`h-3.5 w-3.5 ${tgLoading ? "animate-spin" : ""}`} />
-                </Button>
+
+                {/* Bulk generate buttons */}
+                {tgStudents.length > 0 && (
+                  <div className="flex flex-wrap gap-2 pt-2">
+                    <Button
+                      size="sm" variant="outline" className="h-7 text-xs"
+                      disabled={bulkGenerating}
+                      onClick={() => bulkGenerateTokens("all")}
+                    >
+                      <Link className="h-3 w-3 mr-1" />
+                      Hammasiga kod yaratish
+                    </Button>
+                    {Array.from(new Map(tgStudents.filter(s => s.batch).map(s => [s.batch!.id, s.batch!])).values()).map(b => (
+                      <Button
+                        key={b.id} size="sm" variant="outline" className="h-7 text-xs"
+                        disabled={bulkGenerating}
+                        onClick={() => bulkGenerateTokens("batch", b.id)}
+                      >
+                        <Link className="h-3 w-3 mr-1" />
+                        {b.name}
+                      </Button>
+                    ))}
+                    {Array.from(new Map(tgStudents.filter(s => s.package).map(s => [s.package!.id, s.package!])).values()).map(p => (
+                      <Button
+                        key={p.id} size="sm" variant="outline" className="h-7 text-xs"
+                        disabled={bulkGenerating}
+                        onClick={() => bulkGenerateTokens("package", p.id)}
+                      >
+                        <Link className="h-3 w-3 mr-1" />
+                        {p.name}
+                      </Button>
+                    ))}
+                  </div>
+                )}
+
+                {/* Search + filters */}
+                {tgStudents.length > 0 && (
+                  <div className="flex flex-wrap gap-2 pt-2">
+                    <div className="relative flex-1 min-w-[180px]">
+                      <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                      <Input
+                        className="h-8 pl-8 text-xs"
+                        placeholder="Talaba qidirish..."
+                        value={tgSearch}
+                        onChange={(e) => setTgSearch(e.target.value)}
+                      />
+                    </div>
+                    <Select value={tgFilterStatus} onValueChange={(v) => setTgFilterStatus(v as "all" | "connected" | "disconnected")}>
+                      <SelectTrigger className="h-8 w-[140px] text-xs">
+                        <SelectValue placeholder="Holat" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">Barchasi</SelectItem>
+                        <SelectItem value="connected">Bog&apos;langan</SelectItem>
+                        <SelectItem value="disconnected">Bog&apos;lanmagan</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <Select value={tgFilterBatch} onValueChange={setTgFilterBatch}>
+                      <SelectTrigger className="h-8 w-[150px] text-xs">
+                        <SelectValue placeholder="Kurs" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">Barcha kurslar</SelectItem>
+                        {Array.from(new Map(tgStudents.filter(s => s.batch).map(s => [s.batch!.id, s.batch!])).values()).map(b => (
+                          <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <Select value={tgFilterPackage} onValueChange={setTgFilterPackage}>
+                      <SelectTrigger className="h-8 w-[150px] text-xs">
+                        <SelectValue placeholder="Paket" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">Barcha paketlar</SelectItem>
+                        {Array.from(new Map(tgStudents.filter(s => s.package).map(s => [s.package!.id, s.package!])).values()).map(p => (
+                          <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
               </CardHeader>
               <CardContent>
                 {tgLoading ? (
@@ -579,71 +689,85 @@ export function SettingsClient({ role }: { role: string }) {
                   <p className="text-sm text-muted-foreground py-4 text-center">
                     Talabalar topilmadi. &quot;Yangilash&quot; tugmasini bosing.
                   </p>
-                ) : (
-                  <div className="space-y-2">
-                    {tgStudents.map((s) => (
-                      <div key={s.id} className="flex items-center justify-between rounded-md border p-3 gap-3">
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-medium truncate">{s.fullName}</p>
-                          {s.batch && <p className="text-xs text-muted-foreground">{s.batch.name}</p>}
-                        </div>
-                        <div className="flex items-center gap-2 flex-shrink-0">
-                          {s.telegramChatId ? (
-                            <>
-                              <Badge className="bg-green-500 text-white text-xs whitespace-nowrap">
-                                <Send className="h-3 w-3 mr-1" />
-                                Bog&apos;langan
-                              </Badge>
-                              <span className="text-xs text-muted-foreground">ID: {s.telegramChatId}</span>
-                              <Button
-                                size="sm" variant="outline"
-                                className="h-7 text-xs text-destructive border-destructive/30 hover:bg-destructive/10"
-                                disabled={tgActionLoading === s.id}
-                                onClick={() => unlinkStudent(s.id)}
-                              >
-                                <Unlink className="h-3 w-3 mr-1" />
-                                Uzish
-                              </Button>
-                            </>
-                          ) : (
-                            <>
-                              <Badge variant="secondary" className="text-xs whitespace-nowrap">Bog&apos;lanmagan</Badge>
-                              {s.linkToken ? (
-                                <>
-                                  <code className="text-xs bg-muted px-2 py-0.5 rounded font-mono">{s.linkToken}</code>
-                                  <Button
-                                    size="icon" variant="ghost" className="h-7 w-7"
-                                    onClick={() => copyToken(s.id, s.linkToken!)}
-                                    title="Botga yuborish uchun kodni nusxalash"
-                                  >
-                                    {copiedId === s.id ? <Check className="h-3.5 w-3.5 text-green-500" /> : <Copy className="h-3.5 w-3.5" />}
-                                  </Button>
+                ) : (() => {
+                  const filtered = tgStudents.filter((s) => {
+                    if (tgSearch && !s.fullName.toLowerCase().includes(tgSearch.toLowerCase())) return false;
+                    if (tgFilterStatus === "connected" && !s.telegramChatId) return false;
+                    if (tgFilterStatus === "disconnected" && s.telegramChatId) return false;
+                    if (tgFilterBatch !== "all" && s.batch?.id !== tgFilterBatch) return false;
+                    if (tgFilterPackage !== "all" && s.package?.id !== tgFilterPackage) return false;
+                    return true;
+                  });
+                  return (
+                    <div className="space-y-2">
+                      {filtered.length === 0 ? (
+                        <p className="text-sm text-muted-foreground py-4 text-center">Hech narsa topilmadi</p>
+                      ) : filtered.map((s) => (
+                        <div key={s.id} className="flex items-center justify-between rounded-md border p-3 gap-3">
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm font-medium truncate">{s.fullName}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {[s.batch?.name, s.package?.name].filter(Boolean).join(" · ")}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2 flex-shrink-0">
+                            {s.telegramChatId ? (
+                              <>
+                                <Badge className="bg-green-500 text-white text-xs whitespace-nowrap">
+                                  <Send className="h-3 w-3 mr-1" />
+                                  Bog&apos;langan
+                                </Badge>
+                                <span className="text-xs text-muted-foreground">ID: {s.telegramChatId}</span>
+                                <Button
+                                  size="sm" variant="outline"
+                                  className="h-7 text-xs text-destructive border-destructive/30 hover:bg-destructive/10"
+                                  disabled={tgActionLoading === s.id}
+                                  onClick={() => unlinkStudent(s.id)}
+                                >
+                                  <Unlink className="h-3 w-3 mr-1" />
+                                  Uzish
+                                </Button>
+                              </>
+                            ) : (
+                              <>
+                                <Badge variant="secondary" className="text-xs whitespace-nowrap">Bog&apos;lanmagan</Badge>
+                                {s.linkToken ? (
+                                  <>
+                                    <code className="text-xs bg-muted px-2 py-0.5 rounded font-mono">{s.linkToken}</code>
+                                    <Button
+                                      size="icon" variant="ghost" className="h-7 w-7"
+                                      onClick={() => copyToken(s.id, s.linkToken!)}
+                                      title="Botga yuborish uchun kodni nusxalash"
+                                    >
+                                      {copiedId === s.id ? <Check className="h-3.5 w-3.5 text-green-500" /> : <Copy className="h-3.5 w-3.5" />}
+                                    </Button>
+                                    <Button
+                                      size="sm" variant="outline" className="h-7 text-xs"
+                                      disabled={tgActionLoading === s.id}
+                                      onClick={() => generateToken(s.id)}
+                                    >
+                                      <RefreshCw className="h-3 w-3 mr-1" />
+                                      Yangilash
+                                    </Button>
+                                  </>
+                                ) : (
                                   <Button
                                     size="sm" variant="outline" className="h-7 text-xs"
                                     disabled={tgActionLoading === s.id}
                                     onClick={() => generateToken(s.id)}
                                   >
-                                    <RefreshCw className="h-3 w-3 mr-1" />
-                                    Yangilash
+                                    <Link className="h-3 w-3 mr-1" />
+                                    Kod yaratish
                                   </Button>
-                                </>
-                              ) : (
-                                <Button
-                                  size="sm" variant="outline" className="h-7 text-xs"
-                                  disabled={tgActionLoading === s.id}
-                                  onClick={() => generateToken(s.id)}
-                                >
-                                  <Link className="h-3 w-3 mr-1" />
-                                  Kod yaratish
-                                </Button>
-                              )}
-                            </>
-                          )}
+                                )}
+                              </>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                      ))}
+                    </div>
+                  );
+                })()}
                 {tgStudents.length > 0 && (
                   <p className="text-xs text-muted-foreground mt-3">
                     💡 Talaba @jamshidbilanbot botga <code>/start KOD</code> yozganda avtomatik bog&apos;lanadi

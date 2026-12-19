@@ -14,7 +14,8 @@ export async function GET() {
         fullName: true,
         telegramChatId: true,
         linkToken: true,
-        batch: { select: { name: true } },
+        batch: { select: { id: true, name: true } },
+        package: { select: { id: true, name: true } },
       },
       orderBy: { fullName: "asc" },
     });
