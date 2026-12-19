@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { broadcastToAdmins, sendTelegramMessage, STATUS_BUTTON_KEYBOARD } from "@/lib/telegram";
 import { formatDate, formatCurrency } from "@/lib/utils";
+import { requireAdmin } from "@/lib/auth";
 
 const DEFAULT_PAYMENT_TEMPLATE =
   "💳 <b>To'lov eslatmasi</b>\n\nAssalomu Alaykum, <b>{{name}}</b>!\n\nKeyingi to'lovingiz:\n• Jami summa: <b>{{totalDue}}</b>\n• To'langan: <b>{{paid}}</b>\n• Qoldiq: <b>{{amount}}</b>\n• Muddat: <b>{{date}}</b>\n\n📩 To'lovni amalga oshirgach, chekni {{teacher}} ga yuboring!";
@@ -16,12 +17,9 @@ function fill(template: string, vars: Record<string, string>): string {
   return template.replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] ?? `{{${k}}}`);
 }
 
-export async function GET(req: Request) {
-  const authHeader = req.headers.get("authorization");
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+const STATUS_NOTE = '\n\n🔄 Yangilangan holatni ko\'rish uchun "Mening Holatim" tugmasini bosing.';
 
+async function runPaymentReminders() {
   const settingsRows = await db.appSetting.findMany();
   const settings = Object.fromEntries(settingsRows.map((s) => [s.key, s.value]));
 
@@ -76,7 +74,7 @@ export async function GET(req: Request) {
         amount: formatCurrency(p.amountDue - p.amountPaid),
         date: formatDate(p.dueDate),
         teacher,
-      });
+      }) + STATUS_NOTE;
       await sendTelegramMessage(p.student.telegramChatId, msg, STATUS_BUTTON_KEYBOARD);
     }
 
@@ -125,10 +123,24 @@ export async function GET(req: Request) {
     }
   }
 
-  return NextResponse.json({
-    sent: chatIds.length,
-    dueSoon: dueSoon.length,
-    overdue: overdue.length,
-    weeklySent,
-  });
+  return { dueSoon: dueSoon.length, overdue: overdue.length, weeklySent };
+}
+
+export async function GET(req: Request) {
+  const authHeader = req.headers.get("authorization");
+  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const result = await runPaymentReminders();
+  return NextResponse.json(result);
+}
+
+export async function POST() {
+  try {
+    await requireAdmin();
+  } catch {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+  const result = await runPaymentReminders();
+  return NextResponse.json(result);
 }

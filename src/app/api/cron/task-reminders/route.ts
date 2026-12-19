@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { sendTelegramMessage, STATUS_BUTTON_KEYBOARD } from "@/lib/telegram";
 import { formatDate } from "@/lib/utils";
+import { requireAdmin } from "@/lib/auth";
 
 const DEFAULT_TASK_TODAY =
   "🚨 <b>Bugun muddati!</b>\n\n📚 <b>{{lesson}}</b> uchun vazifa bugun topshirilishi kerak.\n\n📩 Iltimos, vazifangizni {{teacher}} ga yuboring!";
@@ -14,12 +15,9 @@ function fill(template: string, vars: Record<string, string>): string {
   return template.replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] ?? `{{${k}}}`);
 }
 
-export async function GET(req: Request) {
-  const authHeader = req.headers.get("authorization");
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+const STATUS_NOTE = '\n\n🔄 Yangilangan holatni ko\'rish uchun "Mening Holatim" tugmasini bosing.';
 
+async function runTaskReminders() {
   const settingsRows = await db.appSetting.findMany();
   const settings = Object.fromEntries(settingsRows.map((s) => [s.key, s.value]));
 
@@ -83,10 +81,27 @@ export async function GET(req: Request) {
         text = fill(settings.task_days_template ?? DEFAULT_TASK_DAYS, { lesson: lessonName, date: formatDate(dueDate), days: String(daysUntil), teacher });
       }
 
-      await sendTelegramMessage(mark.student.telegramChatId, text, STATUS_BUTTON_KEYBOARD);
+      await sendTelegramMessage(mark.student.telegramChatId, text + STATUS_NOTE, STATUS_BUTTON_KEYBOARD);
       sent++;
     }
   }
 
-  return NextResponse.json({ sent, skipped, lessonsChecked: lessons.length });
+  return { sent, skipped, lessonsChecked: lessons.length };
+}
+
+export async function GET(req: Request) {
+  const authHeader = req.headers.get("authorization");
+  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  return NextResponse.json(await runTaskReminders());
+}
+
+export async function POST() {
+  try {
+    await requireAdmin();
+  } catch {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+  return NextResponse.json(await runTaskReminders());
 }

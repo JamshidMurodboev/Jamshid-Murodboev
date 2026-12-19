@@ -130,6 +130,8 @@ export function SettingsClient({ role }: { role: string }) {
   const [adminOverdueTemplate, setAdminOverdueTemplate] = useState(DEFAULT_ADMIN_OVERDUE);
   const [weeklyTemplate, setWeeklyTemplate] = useState(DEFAULT_WEEKLY);
   const [savingNotif, setSavingNotif] = useState(false);
+  const [sendingPayment, setSendingPayment] = useState(false);
+  const [sendingTask, setSendingTask] = useState(false);
 
   const [tgStudents, setTgStudents] = useState<TgStudent[]>([]);
   const [webhookInfo, setWebhookInfo] = useState<WebhookInfo | null>(null);
@@ -201,6 +203,34 @@ export function SettingsClient({ role }: { role: string }) {
     });
     toast({ title: t.common.saved });
     setSavingNotif(false);
+  }
+
+  async function sendPaymentRemindersNow() {
+    setSendingPayment(true);
+    try {
+      const res = await fetch("/api/cron", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Xatolik");
+      toast({ title: `✅ Yuborildi: ${data.dueSoon ?? 0} ta to'lov eslatmasi` });
+    } catch (e: unknown) {
+      toast({ title: "❌ Xatolik", description: e instanceof Error ? e.message : "Noma'lum xatolik", variant: "destructive" });
+    } finally {
+      setSendingPayment(false);
+    }
+  }
+
+  async function sendTaskRemindersNow() {
+    setSendingTask(true);
+    try {
+      const res = await fetch("/api/cron/task-reminders", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Xatolik");
+      toast({ title: `✅ Yuborildi: ${data.sent ?? 0} ta topshiriq eslatmasi` });
+    } catch (e: unknown) {
+      toast({ title: "❌ Xatolik", description: e instanceof Error ? e.message : "Noma'lum xatolik", variant: "destructive" });
+    } finally {
+      setSendingTask(false);
+    }
   }
 
   async function loadTelegramData() {
@@ -824,7 +854,17 @@ export function SettingsClient({ role }: { role: string }) {
               teacher={teacherHandle}
             />
 
-            <div className="flex justify-end pt-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+              <div className="flex gap-2">
+                <Button variant="outline" onClick={sendPaymentRemindersNow} disabled={sendingPayment}>
+                  <Send className="mr-2 h-4 w-4" />
+                  {sendingPayment ? "Yuborilmoqda..." : "💳 To'lov eslatmalarini yuborish"}
+                </Button>
+                <Button variant="outline" onClick={sendTaskRemindersNow} disabled={sendingTask}>
+                  <Send className="mr-2 h-4 w-4" />
+                  {sendingTask ? "Yuborilmoqda..." : "📌 Topshiriq eslatmalarini yuborish"}
+                </Button>
+              </div>
               <Button onClick={saveNotifSettings} disabled={savingNotif}>
                 {savingNotif ? t.common.loading : t.common.save}
               </Button>
