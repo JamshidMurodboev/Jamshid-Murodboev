@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { ChevronLeft, Send, Eye, CheckCircle, AlertCircle, XCircle } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronUp, Send, Eye, CheckCircle, AlertCircle, XCircle } from "lucide-react";
 
 interface Batch { id: string; name: string }
 interface Package { id: string; name: string; batch: { name: string } }
@@ -62,6 +62,7 @@ export function SendClient({ batches, packages, scholarships, students }: Props)
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<{ sent: number; failed: number } | null>(null);
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
+  const [previewFilter, setPreviewFilter] = useState<"all" | "sending" | "skipped">("all");
 
   function buildFilter(): string {
     if (filterKind === "batch") return selectedBatch ? `batch:${selectedBatch}` : "all";
@@ -233,6 +234,10 @@ export function SendClient({ batches, packages, scholarships, students }: Props)
   if (step === "preview" && preview) {
     const sendable = preview.recipients.filter((r) => r.chatId && r.messages.length > 0);
     const skipped = preview.recipients.filter((r) => !r.chatId || r.messages.length === 0);
+    const filteredRecipients =
+      previewFilter === "sending" ? sendable :
+      previewFilter === "skipped" ? skipped :
+      preview.recipients;
 
     return (
       <div className="space-y-5">
@@ -258,6 +263,25 @@ export function SendClient({ batches, packages, scholarships, students }: Props)
           </Card>
         </div>
 
+        {/* Filter toggle */}
+        <div className="flex gap-2">
+          {(["all", "sending", "skipped"] as const).map((f) => (
+            <button
+              key={f}
+              onClick={() => setPreviewFilter(f)}
+              className={`rounded-full px-3 py-1 text-xs font-medium border transition-colors ${
+                previewFilter === f
+                  ? "bg-primary text-primary-foreground border-primary"
+                  : "border-border bg-muted/40 hover:bg-muted"
+              }`}
+            >
+              {f === "all" && `Barchasi (${preview.total})`}
+              {f === "sending" && `✅ Yuboriladi (${sendable.length})`}
+              {f === "skipped" && `❌ O'tkaziladi (${skipped.length})`}
+            </button>
+          ))}
+        </div>
+
         <Card>
           <CardContent className="p-0">
             <div className="overflow-x-auto">
@@ -267,21 +291,25 @@ export function SendClient({ batches, packages, scholarships, students }: Props)
                     <th className="px-4 py-3 text-left font-medium">Talaba</th>
                     <th className="px-4 py-3 text-left font-medium">Telegram</th>
                     <th className="px-4 py-3 text-left font-medium">Xabarlar</th>
-                    <th className="px-4 py-3 text-left font-medium">Holat</th>
+                    <th className="px-4 py-3 text-left font-medium w-8"></th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
-                  {preview.recipients.map((r) => {
-                    const willSend = r.chatId && r.messages.length > 0;
+                  {filteredRecipients.map((r) => {
+                    const willSend = !!(r.chatId && r.messages.length > 0);
                     const isExpanded = expandedRow === r.id;
                     return (
-                      <>
+                      <Fragment key={r.id}>
                         <tr
-                          key={r.id}
-                          className={`transition-colors ${willSend ? "hover:bg-muted/30 cursor-pointer" : "opacity-50"}`}
-                          onClick={() => willSend && setExpandedRow(isExpanded ? null : r.id)}
+                          className={`transition-colors cursor-pointer hover:bg-muted/30 ${!willSend ? "opacity-60" : ""}`}
+                          onClick={() => setExpandedRow(isExpanded ? null : r.id)}
                         >
-                          <td className="px-4 py-3 font-medium">{r.fullName}</td>
+                          <td className="px-4 py-3">
+                            <div className="font-medium">{r.fullName}</div>
+                            {!willSend && r.skipReason && (
+                              <div className="text-xs text-red-400 mt-0.5">{r.skipReason}</div>
+                            )}
+                          </td>
                           <td className="px-4 py-3">
                             {r.chatId
                               ? <Badge variant="outline" className="text-green-600 border-green-500/50 text-xs">✅ Ulangan</Badge>
@@ -289,30 +317,59 @@ export function SendClient({ batches, packages, scholarships, students }: Props)
                             }
                           </td>
                           <td className="px-4 py-3 text-muted-foreground">
-                            {r.messages.length > 0
-                              ? <span className="text-xs">{r.messages.length} ta xabar — <span className="line-clamp-1">{stripHtml(r.messages[0]).slice(0, 60)}…</span></span>
-                              : <span className="text-xs">—</span>
+                            {willSend
+                              ? <span className="inline-flex items-center gap-1.5 text-xs">
+                                  {willSend ? <CheckCircle className="h-3.5 w-3.5 text-green-500 shrink-0" /> : <XCircle className="h-3.5 w-3.5 text-red-400 shrink-0" />}
+                                  {r.messages.length} ta xabar — bosib ko&apos;ring
+                                </span>
+                              : <span className="inline-flex items-center gap-1.5 text-xs">
+                                  <XCircle className="h-3.5 w-3.5 text-red-400 shrink-0" />
+                                  Yuborilmaydi
+                                </span>
                             }
                           </td>
-                          <td className="px-4 py-3">
-                            {willSend
-                              ? <CheckCircle className="h-4 w-4 text-green-500" />
-                              : <XCircle className="h-4 w-4 text-red-400" />
+                          <td className="px-4 py-3 text-muted-foreground">
+                            {isExpanded
+                              ? <ChevronUp className="h-4 w-4" />
+                              : <ChevronDown className="h-4 w-4" />
                             }
-                            {r.skipReason && <span className="ml-1 text-xs text-muted-foreground">{r.skipReason}</span>}
                           </td>
                         </tr>
-                        {isExpanded && r.messages.map((msg, i) => (
-                          <tr key={`${r.id}-msg-${i}`}>
-                            <td colSpan={4} className="px-6 pb-3">
-                              <div className="rounded-lg bg-[#17212b] text-white p-3 text-xs font-mono whitespace-pre-wrap leading-relaxed max-h-48 overflow-y-auto"
-                                dangerouslySetInnerHTML={{ __html: msg.replace(/\n/g, "<br/>") }} />
+                        {isExpanded && (
+                          <tr>
+                            <td colSpan={4} className="px-5 pb-4 pt-0 bg-muted/20">
+                              {willSend
+                                ? <div className="space-y-2 mt-2">
+                                    {r.messages.map((msg, i) => (
+                                      <div key={i}>
+                                        {r.messages.length > 1 && (
+                                          <div className="text-xs text-muted-foreground mb-1">{i + 1}-xabar</div>
+                                        )}
+                                        <div
+                                          className="rounded-xl bg-[#17212b] text-[#e1e8f0] p-4 text-sm leading-relaxed whitespace-pre-wrap shadow-sm"
+                                          dangerouslySetInnerHTML={{ __html: msg.replace(/\n/g, "<br/>") }}
+                                        />
+                                      </div>
+                                    ))}
+                                  </div>
+                                : <div className="mt-2 rounded-lg border border-red-200 bg-red-50 dark:bg-red-950/20 dark:border-red-800 px-4 py-3 text-sm text-red-600 dark:text-red-400">
+                                    <span className="font-medium">Sabab: </span>
+                                    {r.skipReason ?? (r.chatId ? "Xabar yo'q" : "Telegram ulanmagan")}
+                                  </div>
+                              }
                             </td>
                           </tr>
-                        ))}
-                      </>
+                        )}
+                      </Fragment>
                     );
                   })}
+                  {filteredRecipients.length === 0 && (
+                    <tr>
+                      <td colSpan={4} className="px-4 py-8 text-center text-sm text-muted-foreground">
+                        Bu filtr bo&apos;yicha talabalar yo&apos;q.
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>
