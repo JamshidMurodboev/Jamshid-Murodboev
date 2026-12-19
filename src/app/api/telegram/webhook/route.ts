@@ -32,10 +32,20 @@ export async function POST(req: Request) {
       const token = parts[1]?.trim();
 
       if (!token) {
-        await sendTelegramMessage(
-          chatId,
-          "Assalomu alaykum! 👋\n\nBotga ulanish uchun o'qituvchingizdan maxsus kod oling va <b>/start KOD</b> ko'rinishida yuboring.",
-        );
+        // Check if already linked — if so, just show the menu
+        const linked = await db.student.findFirst({ where: { telegramChatId: chatId } });
+        if (linked) {
+          await sendTelegramMessage(
+            chatId,
+            `Assalomu alaykum, <b>${linked.fullName}</b>! 👋\n\nSiz allaqachon tizimga ulagansiz. Holatini ko'rish uchun quyidagi tugmani bosing.`,
+            STATUS_BUTTON_KEYBOARD,
+          );
+        } else {
+          await sendTelegramMessage(
+            chatId,
+            "Assalomu alaykum! 👋\n\nBotga ulanish uchun o'qituvchingizdan maxsus kod oling va <b>/start KOD</b> ko'rinishida yuboring.",
+          );
+        }
         return NextResponse.json({ ok: true });
       }
 
