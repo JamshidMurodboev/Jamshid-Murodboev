@@ -100,6 +100,12 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true });
     }
 
+    // /myid — returns the sender's Telegram chat ID
+    if (text === "/myid") {
+      await sendTelegramMessage(chatId, `Sizning Telegram Chat ID: <code>${chatId}</code>`);
+      return NextResponse.json({ ok: true });
+    }
+
     // Owner commands
     const ownerChatSetting = await db.appSetting.findFirst({ where: { key: "owner_chat_id" } });
     if (ownerChatSetting?.value === chatId) {
@@ -112,6 +118,23 @@ export async function POST(req: Request) {
         return NextResponse.json({ ok: true });
       }
       if (text === "/menu") { await sendOwnerMenu(chatId); return NextResponse.json({ ok: true }); }
+      if (text.startsWith("/linkuser")) {
+        const parts = text.split(" ");
+        const email = parts[1]?.trim();
+        const targetChatId = parts[2]?.trim();
+        if (!email || !targetChatId) {
+          await sendTelegramMessage(chatId, "❌ Format: /linkuser EMAIL CHATID\nMisol: /linkuser admin@email.com 123456789");
+        } else {
+          const user = await db.user.findUnique({ where: { email } });
+          if (!user) {
+            await sendTelegramMessage(chatId, `❌ ${email} email bilan foydalanuvchi topilmadi.`);
+          } else {
+            await db.user.update({ where: { email }, data: { telegramChatId: targetChatId } });
+            await sendTelegramMessage(chatId, `✅ <b>${user.name || user.email}</b> foydalanuvchisining Telegram bog'landi.\nChat ID: <code>${targetChatId}</code>`);
+          }
+        }
+        return NextResponse.json({ ok: true });
+      }
     }
 
     // Any other message — keyword shortcuts or fallback to status button
