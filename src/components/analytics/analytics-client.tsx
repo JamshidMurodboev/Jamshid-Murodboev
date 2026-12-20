@@ -153,7 +153,7 @@ export function AnalyticsClient() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
         <KPICard
           icon={<DollarSign className="h-4 w-4" />}
           label={t.dashboard.revenueCollected}

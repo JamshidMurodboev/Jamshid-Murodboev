@@ -145,7 +145,7 @@ function WarningList({
   return (
     <div className="space-y-2">
       <h3 className="text-sm font-semibold">{t.attendance.warningSectionTitle}</h3>
-      <div className="rounded-md border overflow-hidden">
+      <div className="rounded-md border overflow-x-auto">
         <table className="text-sm w-full">
           <thead>
             <tr className="bg-amber-50 dark:bg-amber-950/20 border-b text-left">

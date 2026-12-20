@@ -276,7 +276,7 @@ export function SendClient({ batches, packages, scholarships, students }: Props)
           <h2 className="font-semibold text-lg">Ko&apos;rib chiqish</h2>
         </div>
 
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-3 gap-2">
           <Card className="p-4 text-center">
             <div className="text-2xl font-bold">{preview.total}</div>
             <div className="text-xs text-muted-foreground mt-1">Jami talabalar</div>

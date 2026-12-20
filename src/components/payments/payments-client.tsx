@@ -280,14 +280,14 @@ export function PaymentsClient() {
             <TableHeader>
               <TableRow className="bg-muted/40">
                 <TableHead>{t.payments.student}</TableHead>
-                <TableHead>{t.batches.title}</TableHead>
-                <TableHead>{t.students.package}</TableHead>
-                <TableHead>{t.payments.discount}</TableHead>
-                <TableHead>{t.payments.dueDate}</TableHead>
+                <TableHead className="hidden sm:table-cell">{t.batches.title}</TableHead>
+                <TableHead className="hidden md:table-cell">{t.students.package}</TableHead>
+                <TableHead className="hidden md:table-cell">{t.payments.discount}</TableHead>
+                <TableHead className="hidden sm:table-cell">{t.payments.dueDate}</TableHead>
                 <TableHead>{t.payments.amountDue}</TableHead>
                 <TableHead>{t.payments.paid}</TableHead>
                 <TableHead>{t.students.balance}</TableHead>
-                <TableHead>{t.payments.paidOn}</TableHead>
+                <TableHead className="hidden sm:table-cell">{t.payments.paidOn}</TableHead>
                 <TableHead>{t.common.status}</TableHead>
               </TableRow>
             </TableHeader>
@@ -309,14 +309,14 @@ export function PaymentsClient() {
                         {p.student.fullName}
                       </Link>
                     </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">{p.student.batch.name}</TableCell>
-                    <TableCell className="text-sm">{p.student.package?.name ?? <span className="text-muted-foreground">—</span>}</TableCell>
-                    <TableCell className="text-sm">
+                    <TableCell className="text-sm text-muted-foreground hidden sm:table-cell">{p.student.batch.name}</TableCell>
+                    <TableCell className="text-sm hidden md:table-cell">{p.student.package?.name ?? <span className="text-muted-foreground">—</span>}</TableCell>
+                    <TableCell className="text-sm hidden md:table-cell">
                       {discount
                         ? <span className="text-violet-700 dark:text-violet-400">{discount}</span>
                         : <span className="text-muted-foreground">—</span>}
                     </TableCell>
-                    <TableCell>{p.dueDate ? formatDate(p.dueDate) : <span className="text-muted-foreground">—</span>}</TableCell>
+                    <TableCell className="hidden sm:table-cell">{p.dueDate ? formatDate(p.dueDate) : <span className="text-muted-foreground">—</span>}</TableCell>
                     <TableCell>
                       {showDiscount && listPrice ? (
                         <span className="flex flex-col gap-0.5">
@@ -331,7 +331,7 @@ export function PaymentsClient() {
                     <TableCell className={balance > 0 ? "text-destructive font-medium" : "text-green-600 dark:text-green-400"}>
                       {balance > 0 ? formatCurrency(balance) : "—"}
                     </TableCell>
-                    <TableCell>{p.paidDate ? formatDate(p.paidDate) : <span className="text-muted-foreground">—</span>}</TableCell>
+                    <TableCell className="hidden sm:table-cell">{p.paidDate ? formatDate(p.paidDate) : <span className="text-muted-foreground">—</span>}</TableCell>
                     <TableCell>
                       {isFree
                         ? <Badge className="bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400">FREE</Badge>

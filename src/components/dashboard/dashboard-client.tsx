@@ -98,7 +98,7 @@ export function DashboardClient() {
         <CardHeader className="pb-3">
           <CardTitle className="text-base">{t.dashboard.revenueByBatch}</CardTitle>
         </CardHeader>
-        <CardContent className="p-0">
+        <CardContent className="p-0 overflow-x-auto">
           {data.batchRevenue.length === 0 ? (
             <p className="px-6 py-8 text-center text-sm text-muted-foreground">{t.dashboard.noBatchesYet}</p>
           ) : (
@@ -106,8 +106,8 @@ export function DashboardClient() {
               <TableHeader>
                 <TableRow className="bg-muted/40">
                   <TableHead>{t.dashboard.batch}</TableHead>
-                  <TableHead className="text-right">{t.dashboard.students}</TableHead>
-                  <TableHead className="text-right">{t.dashboard.billed}</TableHead>
+                  <TableHead className="text-right hidden sm:table-cell">{t.dashboard.students}</TableHead>
+                  <TableHead className="text-right hidden md:table-cell">{t.dashboard.billed}</TableHead>
                   <TableHead className="text-right">{t.dashboard.collected}</TableHead>
                   <TableHead className="text-right">{t.dashboard.outstanding}</TableHead>
                   <TableHead className="text-right">{t.dashboard.rate}</TableHead>
@@ -117,15 +117,15 @@ export function DashboardClient() {
                 {data.batchRevenue.map((b) => (
                   <TableRow key={b.id}>
                     <TableCell>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-medium">{b.name}</span>
                         <Badge variant={b.status === "ACTIVE" ? "default" : "secondary"} className="text-xs">
                           {b.status === "ACTIVE" ? t.common.active : t.common.inactive}
                         </Badge>
                       </div>
                     </TableCell>
-                    <TableCell className="text-right">{b.studentCount}</TableCell>
-                    <TableCell className="text-right">{b.due > 0 ? formatCurrency(b.due) : "—"}</TableCell>
+                    <TableCell className="text-right hidden sm:table-cell">{b.studentCount}</TableCell>
+                    <TableCell className="text-right hidden md:table-cell">{b.due > 0 ? formatCurrency(b.due) : "—"}</TableCell>
                     <TableCell className="text-right text-green-600 dark:text-green-400 font-medium">
                       {b.collected > 0 ? formatCurrency(b.collected) : "—"}
                     </TableCell>
@@ -146,8 +146,8 @@ export function DashboardClient() {
                 ))}
                 <TableRow className="border-t-2 bg-muted/20 font-semibold">
                   <TableCell>{t.common.total}</TableCell>
-                  <TableCell className="text-right">{data.totalStudents}</TableCell>
-                  <TableCell className="text-right">{formatCurrency(data.totalDue)}</TableCell>
+                  <TableCell className="text-right hidden sm:table-cell">{data.totalStudents}</TableCell>
+                  <TableCell className="text-right hidden md:table-cell">{formatCurrency(data.totalDue)}</TableCell>
                   <TableCell className="text-right text-green-600 dark:text-green-400">{formatCurrency(data.totalCollected)}</TableCell>
                   <TableCell className={`text-right ${data.outstanding > 0 ? "text-red-600 dark:text-red-400" : ""}`}>
                     {data.outstanding > 0 ? formatCurrency(data.outstanding) : "—"}

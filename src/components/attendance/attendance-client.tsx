@@ -41,13 +41,13 @@ export function AttendanceClient({ isAdmin, initialBatchId }: AttendanceClientPr
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">{t.attendance.title}</h1>
         {!loading && batches.length > 0 && (
           <select
             value={selectedId}
             onChange={(e) => setSelectedId(e.target.value)}
-            className="flex h-9 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm min-w-[200px]"
+            className="flex h-9 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm w-full sm:w-auto sm:min-w-[200px]"
           >
             {batches.map((b) => (
               <option key={b.id} value={b.id}>
