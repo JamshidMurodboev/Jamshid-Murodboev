@@ -145,6 +145,8 @@ export function SettingsClient({ role }: { role: string }) {
   const [tgFilterBatch, setTgFilterBatch] = useState("all");
   const [tgFilterPackage, setTgFilterPackage] = useState("all");
   const [bulkGenerating, setBulkGenerating] = useState(false);
+  const [ownerCode, setOwnerCode] = useState("");
+  const [savingOwnerCode, setSavingOwnerCode] = useState(false);
 
   const [scholarshipOpen, setScholarshipOpen] = useState(false);
   const [discountOpen, setDiscountOpen] = useState(false);
@@ -184,6 +186,7 @@ export function SettingsClient({ role }: { role: string }) {
       setAdminPaymentTemplate(settings.admin_payment_template ?? DEFAULT_ADMIN_PAYMENT);
       setAdminOverdueTemplate(settings.admin_overdue_template ?? DEFAULT_ADMIN_OVERDUE);
       setWeeklyTemplate(settings.weekly_template ?? DEFAULT_WEEKLY);
+      setOwnerCode(settings.owner_code ?? "");
     });
   }, [isAdmin]);
 
@@ -768,6 +771,47 @@ export function SettingsClient({ role }: { role: string }) {
                     💡 Talaba @jamshidbilanbot botga <code>/start KOD</code> yozganda avtomatik bog&apos;lanadi
                   </p>
                 )}
+              </CardContent>
+            </Card>
+
+            {/* Owner Code Card */}
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base">🔑 Bot Owner paroli</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <p className="text-sm text-muted-foreground">
+                  Botga <code>/admin PAROL</code> yuboring — shundan so&apos;ng owner buyruqlari (<code>/stats</code>, <code>/overdue</code>, <code>/linkuser</code>) ishlaydi.
+                </p>
+                <div className="flex gap-2">
+                  <Input
+                    type="password"
+                    placeholder="Parol kiriting..."
+                    value={ownerCode}
+                    onChange={(e) => setOwnerCode(e.target.value)}
+                    className="max-w-xs"
+                  />
+                  <Button
+                    size="sm"
+                    disabled={savingOwnerCode || !ownerCode.trim()}
+                    onClick={async () => {
+                      setSavingOwnerCode(true);
+                      try {
+                        const res = await fetch("/api/settings", {
+                          method: "PATCH",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ owner_code: ownerCode.trim() }),
+                        });
+                        if (res.ok) toast({ title: "✅ Parol saqlandi" });
+                        else toast({ title: "Xatolik", variant: "destructive" });
+                      } finally {
+                        setSavingOwnerCode(false);
+                      }
+                    }}
+                  >
+                    {savingOwnerCode ? "Saqlanmoqda..." : "Saqlash"}
+                  </Button>
+                </div>
               </CardContent>
             </Card>
           </div>
