@@ -701,14 +701,14 @@ export function SettingsClient({ role }: { role: string }) {
                       {filtered.length === 0 ? (
                         <p className="text-sm text-muted-foreground py-4 text-center">Hech narsa topilmadi</p>
                       ) : filtered.map((s) => (
-                        <div key={s.id} className="flex items-center justify-between rounded-md border p-3 gap-3">
+                        <div key={s.id} className="flex flex-col sm:flex-row sm:items-center justify-between rounded-md border p-3 gap-2">
                           <div className="min-w-0 flex-1">
                             <p className="text-sm font-medium truncate">{s.fullName}</p>
                             <p className="text-xs text-muted-foreground">
                               {[s.batch?.name, s.package?.name].filter(Boolean).join(" · ")}
                             </p>
                           </div>
-                          <div className="flex items-center gap-2 flex-shrink-0">
+                          <div className="flex items-center flex-wrap gap-2 shrink-0">
                             {s.telegramChatId ? (
                               <>
                                 <Badge className="bg-green-500 text-white text-xs whitespace-nowrap">

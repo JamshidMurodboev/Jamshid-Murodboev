@@ -406,7 +406,7 @@ export function StudentsClient() {
       ) : view === "kanban" ? (
         <KanbanView students={displayedStudents} stages={stages} balance={balance} onNavigate={(id) => router.push(`/students/${id}`)} />
       ) : (
-        <div className="rounded-md border overflow-hidden">
+        <div className="rounded-md border overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/40">
@@ -419,12 +419,12 @@ export function StudentsClient() {
                   />
                 </TableHead>
                 <TableHead>{t.students.fullName}</TableHead>
-                <TableHead>{t.batches.title}</TableHead>
-                <TableHead>{t.students.package}</TableHead>
-                <TableHead>{t.students.scholarships}</TableHead>
-                <TableHead>{t.students.progressStage}</TableHead>
-                <TableHead>{t.students.discountType}</TableHead>
-                <TableHead>Narx</TableHead>
+                <TableHead className="hidden sm:table-cell">{t.batches.title}</TableHead>
+                <TableHead className="hidden md:table-cell">{t.students.package}</TableHead>
+                <TableHead className="hidden lg:table-cell">{t.students.scholarships}</TableHead>
+                <TableHead className="hidden md:table-cell">{t.students.progressStage}</TableHead>
+                <TableHead className="hidden lg:table-cell">{t.students.discountType}</TableHead>
+                <TableHead className="hidden sm:table-cell">Narx</TableHead>
                 <TableHead>{t.students.balance}</TableHead>
               </TableRow>
             </TableHeader>
@@ -444,21 +444,21 @@ export function StudentsClient() {
                     />
                   </TableCell>
                   <TableCell className="font-medium">{s.fullName}</TableCell>
-                  <TableCell className="text-sm text-muted-foreground">{s.batch.name}</TableCell>
-                  <TableCell>{s.package?.name ?? <span className="text-muted-foreground">—</span>}</TableCell>
-                  <TableCell>
+                  <TableCell className="text-sm text-muted-foreground hidden sm:table-cell">{s.batch.name}</TableCell>
+                  <TableCell className="hidden md:table-cell">{s.package?.name ?? <span className="text-muted-foreground">—</span>}</TableCell>
+                  <TableCell className="hidden lg:table-cell">
                     <div className="flex flex-wrap gap-1">
                       {s.scholarships.map(({ scholarship: sc }) => (
                         <Badge key={sc.id} variant="outline" className="text-xs">{sc.shortCode}</Badge>
                       ))}
                     </div>
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="hidden md:table-cell">
                     {s.progressStage ? (
                       <Badge variant="secondary" className="text-xs">{s.progressStage.name}</Badge>
                     ) : <span className="text-muted-foreground">—</span>}
                   </TableCell>
-                  <TableCell className="text-sm">
+                  <TableCell className="text-sm hidden lg:table-cell">
                     {s.discountType ? (
                       <span>
                         {s.discountType.name}
@@ -466,7 +466,7 @@ export function StudentsClient() {
                       </span>
                     ) : <span className="text-muted-foreground">—</span>}
                   </TableCell>
-                  <TableCell className="text-sm">
+                  <TableCell className="hidden sm:table-cell text-sm">
                     {isFreeStudent(s) || (s.package && effectivePrice(s) === 0) ? (
                       <span className="flex flex-col leading-tight">
                         {s.package?.listPrice && <span className="line-through text-muted-foreground text-xs">{formatCurrency(s.package.listPrice)}</span>}
