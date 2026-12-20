@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { broadcastToAdmins, sendTelegramMessage, STATUS_BUTTON_KEYBOARD } from "@/lib/telegram";
 import { formatDate, formatCurrency } from "@/lib/utils";
 import { requireAdmin } from "@/lib/auth";
+import { effectiveDue } from "@/lib/payment-utils";
 
 const DEFAULT_PAYMENT_TEMPLATE =
   "💳 <b>To'lov eslatmasi</b>\n\nAssalomu Alaykum, <b>{{name}}</b>!\n\nKeyingi to'lovingiz:\n• Jami summa: <b>{{totalDue}}</b>\n• To'langan: <b>{{paid}}</b>\n• Qoldiq: <b>{{amount}}</b>\n• Muddat: <b>{{date}}</b>\n\n📩 To'lovni amalga oshirgach, chekni {{teacher}} ga yuboring!";
@@ -39,15 +40,27 @@ async function runPaymentReminders() {
     include: { student: { select: { fullName: true, telegramChatId: true } } },
   });
 
-  await db.payment.updateMany({
+  // Mark overdue with per-row discount awareness
+  const pendingPastDue = await db.payment.findMany({
     where: { status: "PENDING", dueDate: { lt: now } },
-    data: { status: "OVERDUE" },
+    include: { student: { select: { fullName: true, discountAmount: true, package: { select: { listPrice: true } } } } },
   });
+  for (const p of pendingPastDue) {
+    const effDue = effectiveDue(p.amountDue, p.student.package?.listPrice, p.student.discountAmount);
+    if (p.amountPaid >= effDue) {
+      await db.payment.update({ where: { id: p.id }, data: { status: "PAID" } });
+    } else {
+      await db.payment.update({ where: { id: p.id }, data: { status: "OVERDUE" } });
+    }
+  }
 
   const overdue = await db.payment.findMany({
     where: { status: "OVERDUE" },
-    include: { student: { select: { fullName: true } } },
+    include: { student: { select: { fullName: true, discountAmount: true, package: { select: { listPrice: true } } } } },
   });
+  const trueOverdue = overdue.filter(
+    (p) => p.amountPaid < effectiveDue(p.amountDue, p.student.package?.listPrice, p.student.discountAmount),
+  );
 
   const users = await db.user.findMany({
     where: { telegramChatId: { not: null } },
@@ -84,12 +97,15 @@ async function runPaymentReminders() {
     });
   }
 
-  if (overdue.length > 0) {
-    const lines = overdue
-      .map((p) => `• ${p.student.fullName}: <b>${formatCurrency(p.amountDue - p.amountPaid)}</b> (due ${formatDate(p.dueDate)})`)
+  if (trueOverdue.length > 0) {
+    const lines = trueOverdue
+      .map((p) => {
+        const effDue = effectiveDue(p.amountDue, p.student.package?.listPrice, p.student.discountAmount);
+        return `• ${p.student.fullName}: <b>${formatCurrency(effDue - p.amountPaid)}</b> (due ${formatDate(p.dueDate)})`;
+      })
       .join("\n");
     const tpl = settings.admin_overdue_template ?? DEFAULT_ADMIN_OVERDUE_TEMPLATE;
-    dailyMessages.push(fill(tpl, { count: String(overdue.length), lines }));
+    dailyMessages.push(fill(tpl, { count: String(trueOverdue.length), lines }));
   }
 
   if (chatIds.length > 0 && dailyMessages.length > 0) {
@@ -123,7 +139,7 @@ async function runPaymentReminders() {
     }
   }
 
-  return { dueSoon: dueSoon.length, overdue: overdue.length, weeklySent };
+  return { dueSoon: dueSoon.length, overdue: trueOverdue.length, weeklySent };
 }
 
 export async function GET(req: Request) {

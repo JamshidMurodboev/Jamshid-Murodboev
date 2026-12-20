@@ -37,34 +37,39 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
     const payment = await db.payment.findUniqueOrThrow({
       where: { id: paymentId },
-      include: { student: { select: { id: true, fullName: true, telegramChatId: true, discountAmount: true, discountType: true } } },
+      include: {
+        student: { select: { id: true, fullName: true, telegramChatId: true, discountAmount: true, discountType: true } },
+        installments: false,
+      },
     });
 
     const lastPaidDate = allInstallments
       .map((i) => i.paidDate)
       .sort((a, b) => b.getTime() - a.getTime())[0] ?? null;
 
+    // Compute discount so status reflects effective due (not raw list price)
+    const { student } = payment;
+    let discountAmt = 0;
+    if (student?.discountType?.isPercentage) {
+      discountAmt = student.discountAmount ?? (payment.amountDue * student.discountType.discountValue) / 100;
+    } else if (student?.discountAmount) {
+      discountAmt = student.discountAmount;
+    }
+    const effDue = Math.max(0, payment.amountDue - discountAmt);
+
     const updated = await db.payment.update({
       where: { id: paymentId },
       data: {
         amountPaid: totalPaid,
-        paidDate: totalPaid >= payment.amountDue ? lastPaidDate : null,
-        status: computeStatus(payment.amountDue, totalPaid, payment.dueDate),
+        paidDate: totalPaid >= effDue ? lastPaidDate : null,
+        status: computeStatus(effDue, totalPaid, payment.dueDate),
       },
       include: { installments: { orderBy: { paidDate: "asc" } } },
     });
 
     // Send Telegram notification to student
-    const { student } = payment;
     if (student?.telegramChatId) {
-      // Compute discount for this payment period
-      let discountAmt = 0;
-      if (student.discountType?.isPercentage) {
-        discountAmt = student.discountAmount ?? (payment.amountDue * student.discountType.discountValue) / 100;
-      } else if (student.discountAmount) {
-        discountAmt = student.discountAmount;
-      }
-      const effectiveDue = Math.max(0, payment.amountDue - discountAmt);
+      const effectiveDue = effDue;
       const remaining = Math.max(0, effectiveDue - totalPaid);
 
       let msg =

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { sendTelegramMessage, answerCallbackQuery, STATUS_BUTTON_KEYBOARD } from "@/lib/telegram";
 import { formatDate, formatCurrency } from "@/lib/utils";
+import { effectiveDue } from "@/lib/payment-utils";
 
 // Telegram sends updates as POST to the webhook URL
 export async function POST(req: Request) {
@@ -373,22 +374,28 @@ async function sendOwnerStats(chatId: string) {
 async function sendOverdueList(chatId: string) {
   const payments = await db.payment.findMany({
     where: { status: { not: "PAID" }, amountDue: { gt: 0 } },
-    include: { student: { select: { fullName: true, telegramChatId: true } } },
+    include: { student: { select: { fullName: true, telegramChatId: true, discountAmount: true, package: { select: { listPrice: true } } } } },
     orderBy: { dueDate: "asc" },
   });
 
-  if (payments.length === 0) {
+  const unpaid = payments.filter((p) => {
+    const effDue = effectiveDue(p.amountDue, p.student.package?.listPrice, p.student.discountAmount);
+    return p.amountPaid < effDue;
+  });
+
+  if (unpaid.length === 0) {
     await sendTelegramMessage(chatId, "✅ Hech qanday qarzlik yo'q!");
     return;
   }
 
-  const lines = [`💸 <b>To'lovi qolgan talabalar (${payments.length}):</b>\n`];
-  payments.slice(0, 20).forEach((p) => {
+  const lines = [`💸 <b>To'lovi qolgan talabalar (${unpaid.length}):</b>\n`];
+  unpaid.slice(0, 20).forEach((p) => {
     const linked = p.student.telegramChatId ? "📱" : "❌";
-    const balance = Math.max(0, p.amountDue - p.amountPaid);
+    const effDue = effectiveDue(p.amountDue, p.student.package?.listPrice, p.student.discountAmount);
+    const balance = Math.max(0, effDue - p.amountPaid);
     lines.push(`${linked} ${p.student.fullName} — <b>${formatCurrency(balance)}</b> (${formatDate(p.dueDate)})`);
   });
-  if (payments.length > 20) lines.push(`\n... va yana ${payments.length - 20} ta`);
+  if (unpaid.length > 20) lines.push(`\n... va yana ${unpaid.length - 20} ta`);
 
   await sendTelegramMessage(chatId, lines.join("\n"));
 }

@@ -81,14 +81,17 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 
       // Sync first payment's amountDue when price changes
       if (newPrice !== undefined && newPrice !== null && newPrice > 0) {
-        const { computeStatus } = await import("@/lib/payment-utils");
+        const { computeStatus, effectiveDue } = await import("@/lib/payment-utils");
+        const discountAmt = s.discountAmount ?? 0;
+        const listPrice = s.package?.listPrice ?? undefined;
+        const effDue = effectiveDue(newPrice, listPrice, discountAmt);
         if (s.payments.length > 0) {
           const first = s.payments[0];
           await tx.payment.update({
             where: { id: first.id },
             data: {
               amountDue: newPrice,
-              status: computeStatus(newPrice, first.amountPaid, first.dueDate),
+              status: computeStatus(effDue, first.amountPaid, first.dueDate),
             },
           });
         } else if (data.paymentDueDate) {
@@ -99,7 +102,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
               amountDue: newPrice,
               amountPaid: 0,
               dueDate,
-              status: computeStatus(newPrice, 0, dueDate),
+              status: computeStatus(effDue, 0, dueDate),
               notes: null,
             },
           });
