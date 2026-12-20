@@ -75,12 +75,51 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true });
     }
 
+    // /admin PASSWORD — owner authentication
+    if (text.startsWith("/admin")) {
+      const parts = text.split(" ");
+      const password = parts[1]?.trim();
+      const ownerRows = await db.appSetting.findMany({ where: { key: { in: ["owner_code", "owner_chat_id"] } } });
+      const ownerCode = ownerRows.find((r) => r.key === "owner_code")?.value;
+      const ownerChatId = ownerRows.find((r) => r.key === "owner_chat_id")?.value;
+
+      if (!ownerCode) {
+        await sendTelegramMessage(chatId, "⚙️ Owner kodi hali sozlanmagan. CRM da Settings → owner_code ni kiriting.");
+        return NextResponse.json({ ok: true });
+      }
+
+      if (password === ownerCode) {
+        // Save this chat as owner
+        await db.appSetting.upsert({ where: { key: "owner_chat_id" }, update: { value: chatId }, create: { key: "owner_chat_id", value: chatId } });
+        await sendTelegramMessage(chatId, "✅ <b>Owner sifatida tasdiqlandi!</b>\n\nMavjud buyruqlar:\n• /stats — umumiy statistika\n• /overdue — to'lovi qolgan talabalar\n• /broadcast MATN — barcha talabaga xabar yuborish");
+      } else if (chatId === ownerChatId) {
+        await sendOwnerMenu(chatId);
+      } else {
+        await sendTelegramMessage(chatId, "❌ Noto'g'ri kod.");
+      }
+      return NextResponse.json({ ok: true });
+    }
+
+    // Owner commands
+    const ownerChatSetting = await db.appSetting.findFirst({ where: { key: "owner_chat_id" } });
+    if (ownerChatSetting?.value === chatId) {
+      if (text === "/stats") { await sendOwnerStats(chatId); return NextResponse.json({ ok: true }); }
+      if (text === "/overdue") { await sendOverdueList(chatId); return NextResponse.json({ ok: true }); }
+      if (text.startsWith("/broadcast ")) {
+        const msg = text.slice("/broadcast ".length).trim();
+        if (msg) { await broadcastToStudents(chatId, msg); }
+        else { await sendTelegramMessage(chatId, "Foydalanish: /broadcast MATN"); }
+        return NextResponse.json({ ok: true });
+      }
+      if (text === "/menu") { await sendOwnerMenu(chatId); return NextResponse.json({ ok: true }); }
+    }
+
     // Any other message — if student is linked, show menu; else prompt to link
     const student = await db.student.findFirst({ where: { telegramChatId: chatId } });
     if (student) {
       await sendTelegramMessage(
         chatId,
-        `Salom, <b>${student.fullName}</b>! 👋\n\nHolatингizni ko'rish uchun quyidagi tugmani bosing.`,
+        `Salom, <b>${student.fullName}</b>! 👋\n\nHolatingizni ko'rish uchun quyidagi tugmani bosing.`,
         STATUS_BUTTON_KEYBOARD,
       );
     } else {
@@ -144,6 +183,14 @@ async function sendStudentStatus(chatId: string) {
     if (notDone.length > 0) assignPending.push(`• ${lessonName}${due} — ${notDone.map(fieldLabel).join(", ")}`);
   }
 
+  // ── Upcoming / to-do assignments (pending + have a future/set deadline) ──────
+  if (assignPending.length > 0) {
+    lines.push("📚 <b>Bajarilishi kerak bo'lgan topshiriqlar:</b>");
+    assignPending.slice(0, 8).forEach((l) => lines.push(`  ${l}`));
+    if (assignPending.length > 8) lines.push(`  ... va yana ${assignPending.length - 8} ta`);
+    lines.push("");
+  }
+
   if (assignMissed.length === 0 && assignExcused.length === 0 && assignPending.length === 0) {
     lines.push("✅ <b>Barcha vazifalar bajarilgan!</b>\n");
   } else {
@@ -157,12 +204,6 @@ async function sendStudentStatus(chatId: string) {
       lines.push(`⚠️ <b>Uzurli topshiriqlar (${assignExcused.length}):</b>`);
       assignExcused.slice(0, 8).forEach((r) => lines.push(`  • ${r.lesson} — ${r.fields.join(", ")}`));
       if (assignExcused.length > 8) lines.push(`  ... va yana ${assignExcused.length - 8} ta`);
-      lines.push("");
-    }
-    if (assignPending.length > 0) {
-      lines.push(`📌 <b>Topshirilmagan vazifalar (${assignPending.length}):</b>`);
-      assignPending.slice(0, 8).forEach((l) => lines.push(`  ${l}`));
-      if (assignPending.length > 8) lines.push(`  ... va yana ${assignPending.length - 8} ta`);
       lines.push("");
     }
   }
@@ -188,9 +229,7 @@ async function sendStudentStatus(chatId: string) {
   } else {
     lines.push(`• Jami: ${formatCurrency(totalDue)}`);
     if (discountAmt > 0) {
-      const name = student.discountType?.name ?? "Chegirma";
-      const pctStr = student.discountType?.isPercentage ? ` (${student.discountType.discountValue}%)` : "";
-      lines.push(`• Chegirma: ${name}${pctStr} — −${formatCurrency(discountAmt)}`);
+      lines.push(`• Chegirma: −${formatCurrency(discountAmt)}`);
       lines.push(`• To'lash kerak: ${formatCurrency(effectiveDue)}`);
     }
     lines.push(`• To'langan: ${formatCurrency(totalPaid)}`);
@@ -253,4 +292,78 @@ async function sendStudentStatus(chatId: string) {
   lines.push(`\n📩 Topshiriqlarni ${teacherHandle} ga yuboring.`);
 
   await sendTelegramMessage(chatId, lines.join("\n"), STATUS_BUTTON_KEYBOARD);
+}
+
+async function sendOwnerStats(chatId: string) {
+  const [totalStudents, linkedStudents, payments] = await Promise.all([
+    db.student.count(),
+    db.student.count({ where: { telegramChatId: { not: null } } }),
+    db.payment.findMany(),
+  ]);
+  const totalPaid = payments.reduce((s, p) => s + p.amountPaid, 0);
+  const totalDue = payments.reduce((s, p) => s + p.amountDue, 0);
+  const totalBalance = Math.max(0, totalDue - totalPaid);
+
+  const lines = [
+    "📊 <b>Umumiy statistika</b>\n",
+    `👨‍🎓 Jami talabalar: <b>${totalStudents}</b>`,
+    `📱 Telegram ulangan: <b>${linkedStudents}</b>`,
+    "",
+    "💰 <b>To'lovlar:</b>",
+    `• Jami to'lash kerak: ${formatCurrency(totalDue)}`,
+    `• To'langan: ${formatCurrency(totalPaid)}`,
+    `• Qoldiq: <b>${formatCurrency(totalBalance)}</b>`,
+  ];
+  await sendTelegramMessage(chatId, lines.join("\n"));
+}
+
+async function sendOverdueList(chatId: string) {
+  const payments = await db.payment.findMany({
+    where: { status: { not: "PAID" }, amountDue: { gt: 0 } },
+    include: { student: { select: { fullName: true, telegramChatId: true } } },
+    orderBy: { dueDate: "asc" },
+  });
+
+  if (payments.length === 0) {
+    await sendTelegramMessage(chatId, "✅ Hech qanday qarzlik yo'q!");
+    return;
+  }
+
+  const lines = [`💸 <b>To'lovi qolgan talabalar (${payments.length}):</b>\n`];
+  payments.slice(0, 20).forEach((p) => {
+    const linked = p.student.telegramChatId ? "📱" : "❌";
+    const balance = Math.max(0, p.amountDue - p.amountPaid);
+    lines.push(`${linked} ${p.student.fullName} — <b>${formatCurrency(balance)}</b> (${formatDate(p.dueDate)})`);
+  });
+  if (payments.length > 20) lines.push(`\n... va yana ${payments.length - 20} ta`);
+
+  await sendTelegramMessage(chatId, lines.join("\n"));
+}
+
+async function broadcastToStudents(ownerChatId: string, msg: string) {
+  const students = await db.student.findMany({
+    where: { telegramChatId: { not: null } },
+    select: { telegramChatId: true },
+  });
+
+  let sent = 0;
+  for (const s of students) {
+    if (!s.telegramChatId) continue;
+    try {
+      await sendTelegramMessage(s.telegramChatId, `📢 <b>E'lon:</b>\n\n${msg}`);
+      sent++;
+    } catch {}
+  }
+  await sendTelegramMessage(ownerChatId, `✅ Xabar ${sent} ta talabaga yuborildi.`);
+}
+
+async function sendOwnerMenu(chatId: string) {
+  const lines = [
+    "🔧 <b>Owner menyusi</b>\n",
+    "• /stats — umumiy statistika",
+    "• /overdue — to'lovi qolgan talabalar",
+    "• /broadcast MATN — barcha talabaga e'lon yuborish",
+    "• /menu — ushbu menyuni ko'rsatish",
+  ];
+  await sendTelegramMessage(chatId, lines.join("\n"));
 }
