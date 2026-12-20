@@ -40,10 +40,13 @@ export async function GET() {
     const totalDue = payments.reduce((s, p) => s + p.amountDue, 0);
     const totalCollected = payments.reduce((s, p) => s + p.amountPaid, 0);
 
+    const effectiveOverdue = (p: { status: string; amountDue: number; amountPaid: number }) =>
+      p.status === "OVERDUE" && p.amountPaid < p.amountDue;
+
     const paymentStatusBreakdown = {
-      paid: payments.filter((p) => p.status === "PAID").length,
-      pending: payments.filter((p) => p.status === "PENDING").length,
-      overdue: payments.filter((p) => p.status === "OVERDUE").length,
+      paid: payments.filter((p) => p.status === "PAID" || p.amountPaid >= p.amountDue).length,
+      pending: payments.filter((p) => p.status === "PENDING" && p.amountPaid < p.amountDue).length,
+      overdue: payments.filter(effectiveOverdue).length,
     };
 
     const studentsWithResult = students.filter((s) => s.finalResult !== "PENDING");
