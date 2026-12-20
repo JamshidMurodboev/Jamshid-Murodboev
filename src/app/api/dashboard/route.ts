@@ -14,8 +14,17 @@ export async function GET() {
       }),
       db.payment.findMany({
         where: { student: { archived: false } },
-        select: { studentId: true, amountDue: true, amountPaid: true, status: true,
-          student: { select: { batchId: true } } },
+        select: {
+          studentId: true, amountDue: true, amountPaid: true, status: true,
+          student: {
+            select: {
+              batchId: true,
+              discountAmount: true,
+              discountType: { select: { discountValue: true, isPercentage: true } },
+              package: { select: { listPrice: true } },
+            },
+          },
+        },
       }),
     ]);
 
@@ -40,13 +49,19 @@ export async function GET() {
     const totalDue = payments.reduce((s, p) => s + p.amountDue, 0);
     const totalCollected = payments.reduce((s, p) => s + p.amountPaid, 0);
 
-    const effectiveOverdue = (p: { status: string; amountDue: number; amountPaid: number }) =>
-      p.status === "OVERDUE" && p.amountPaid < p.amountDue;
+    const effectiveDue = (p: typeof payments[number]): number => {
+      const listPrice = p.student.package?.listPrice;
+      const discount = p.student.discountAmount ?? 0;
+      if (listPrice !== undefined && Math.abs(p.amountDue - listPrice) < 500) {
+        return Math.max(0, p.amountDue - discount);
+      }
+      return p.amountDue;
+    };
 
     const paymentStatusBreakdown = {
-      paid: payments.filter((p) => p.status === "PAID" || p.amountPaid >= p.amountDue).length,
-      pending: payments.filter((p) => p.status === "PENDING" && p.amountPaid < p.amountDue).length,
-      overdue: payments.filter(effectiveOverdue).length,
+      paid: payments.filter((p) => p.status === "PAID" || p.amountPaid >= effectiveDue(p)).length,
+      pending: payments.filter((p) => p.status === "PENDING" && p.amountPaid < effectiveDue(p)).length,
+      overdue: payments.filter((p) => p.status === "OVERDUE" && p.amountPaid < effectiveDue(p)).length,
     };
 
     const studentsWithResult = students.filter((s) => s.finalResult !== "PENDING");
