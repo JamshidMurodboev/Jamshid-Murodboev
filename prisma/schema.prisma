@@ -8,17 +8,17 @@ datasource db {
 }
 
 model User {
-  id               String    @id @default(cuid())
-  name             String
-  email            String    @unique
-  passwordHash     String
-  role             Role      @default(ASSISTANT)
-  telegramChatId   String?
-  theme            Theme     @default(SYSTEM)
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
-  studentsCreated  Student[] @relation("CreatedBy")
-  studentsUpdated  Student[] @relation("UpdatedBy")
+  id              String    @id @default(cuid())
+  name            String
+  email           String    @unique
+  passwordHash    String
+  role            Role      @default(ASSISTANT)
+  telegramChatId  String?
+  theme           Theme     @default(SYSTEM)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  studentsCreated Student[] @relation("CreatedBy")
+  studentsUpdated Student[] @relation("UpdatedBy")
 }
 
 enum Role {
@@ -33,38 +33,38 @@ enum Theme {
 }
 
 model Scholarship {
-  id          String    @id @default(cuid())
-  name        String
-  shortCode   String    @unique
-  active      Boolean   @default(true)
-  createdAt   DateTime  @default(now())
-  batches     BatchScholarship[]
-  students    StudentScholarship[]
+  id        String               @id @default(cuid())
+  name      String
+  shortCode String               @unique
+  active    Boolean              @default(true)
+  createdAt DateTime             @default(now())
+  batches   BatchScholarship[]
+  students  StudentScholarship[]
 }
 
 model DiscountType {
-  id             String    @id @default(cuid())
-  name           String
-  description    String?
-  discountValue  Float
-  isPercentage   Boolean   @default(true)
-  active         Boolean   @default(true)
-  createdAt      DateTime  @default(now())
-  students       Student[]
+  id            String    @id @default(cuid())
+  name          String
+  description   String?
+  discountValue Float
+  isPercentage  Boolean   @default(true)
+  active        Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  students      Student[]
 }
 
 model Batch {
-  id           String           @id @default(cuid())
+  id           String             @id @default(cuid())
   name         String
   startDate    DateTime
   endDate      DateTime?
-  status       BatchStatus      @default(ACTIVE)
+  status       BatchStatus        @default(ACTIVE)
   notes        String?
-  maxMissed    Int              @default(3)
-  maxExcused   Int              @default(4)
+  maxMissed    Int                @default(3)
+  maxExcused   Int                @default(4)
   noteText     String?
-  createdAt    DateTime         @default(now())
-  updatedAt    DateTime         @updatedAt
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
   scholarships BatchScholarship[]
   packages     Package[]
   students     Student[]
@@ -165,19 +165,19 @@ model StudentScholarship {
 }
 
 model Payment {
-  id               String        @id @default(cuid())
-  studentId        String
-  student          Student       @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  amountDue        Float
-  dueDate          DateTime
-  amountPaid       Float         @default(0)
-  paidDate         DateTime?
-  status           PaymentStatus @default(PENDING)
-  notes            String?
-  reminderSentAt   DateTime?
-  createdAt        DateTime      @default(now())
-  updatedAt        DateTime      @updatedAt
-  installments     Installment[]
+  id             String        @id @default(cuid())
+  studentId      String
+  student        Student       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  amountDue      Float
+  dueDate        DateTime
+  amountPaid     Float         @default(0)
+  paidDate       DateTime?
+  status         PaymentStatus @default(PENDING)
+  notes          String?
+  reminderSentAt DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  installments   Installment[]
 }
 
 model Installment {
@@ -197,7 +197,7 @@ enum PaymentStatus {
 }
 
 model AppSetting {
-  key       String @id
+  key       String   @id
   value     String
   updatedAt DateTime @updatedAt
 }
@@ -247,7 +247,7 @@ model ContentPost {
   id        String   @id @default(cuid())
   key       String?  @unique // stable key for imported plans, e.g. "p1"
   date      DateTime // publish day (stored as 00:00 UTC of the Tashkent calendar date)
-  time      String?  // HH:MM in Tashkent time; null = "at webinar start"
+  time      String? // HH:MM in Tashkent time; null = "at webinar start"
   title     String
   type      String
   format    String
