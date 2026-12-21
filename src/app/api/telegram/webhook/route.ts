@@ -189,7 +189,7 @@ async function sendStudentStatus(chatId: string, filter: StatusFilter = {}) {
     include: {
       payments: { orderBy: { dueDate: "asc" } },
       marks: {
-        include: { lesson: { select: { number: true, title: true, dueDate: true, assignmentCount: true } } },
+        include: { lesson: { select: { number: true, title: true, dueDate: true, dueDate2: true, dueDate3: true, assignmentCount: true } } },
       },
       discountType: true,
       package: { select: { id: true, name: true, listPrice: true } },
@@ -212,11 +212,15 @@ async function sendStudentStatus(chatId: string, filter: StatusFilter = {}) {
   const fieldLabel = (f: string) =>
     f === "assignment" ? "Topshiriq" : f === "assignment2" ? "Topshiriq 2" : "Topshiriq 3";
 
+  const fieldDue = (f: string, lesson: { dueDate: Date | null; dueDate2: Date | null; dueDate3: Date | null }) => {
+    const d = f === "assignment" ? lesson.dueDate : f === "assignment2" ? lesson.dueDate2 : lesson.dueDate3;
+    return d ? ` (muddat: ${formatDate(d)})` : "";
+  };
+
   for (const mark of student.marks) {
     if (!mark.lesson.assignmentCount || mark.lesson.assignmentCount === 0) continue;
     const fields = ["assignment", "assignment2", "assignment3"].slice(0, mark.lesson.assignmentCount);
     const lessonName = mark.lesson.title ?? `Dars ${mark.lesson.number}`;
-    const due = mark.lesson.dueDate ? ` (${formatDate(mark.lesson.dueDate)})` : "";
 
     const missed = fields.filter((f) => (mark as Record<string, unknown>)[f] === "missed");
     const excused = fields.filter((f) => (mark as Record<string, unknown>)[f] === "excused");
@@ -225,9 +229,9 @@ async function sendStudentStatus(chatId: string, filter: StatusFilter = {}) {
       return v === null || v === undefined;
     });
 
-    if (missed.length > 0) assignMissed.push({ lesson: `${lessonName}${due}`, fields: missed.map(fieldLabel) });
-    if (excused.length > 0) assignExcused.push({ lesson: `${lessonName}${due}`, fields: excused.map(fieldLabel) });
-    if (notDone.length > 0) assignPending.push(`• ${lessonName}${due} — ${notDone.map(fieldLabel).join(", ")}`);
+    if (missed.length > 0) assignMissed.push({ lesson: lessonName, fields: missed.map((f) => `${fieldLabel(f)}${fieldDue(f, mark.lesson)}`) });
+    if (excused.length > 0) assignExcused.push({ lesson: lessonName, fields: excused.map((f) => `${fieldLabel(f)}${fieldDue(f, mark.lesson)}`) });
+    if (notDone.length > 0) assignPending.push(`• ${lessonName} — ${notDone.map((f) => `${fieldLabel(f)}${fieldDue(f, mark.lesson)}`).join(", ")}`);
   }
 
   // ── Assignments section ────────────────────────────────────────────────────

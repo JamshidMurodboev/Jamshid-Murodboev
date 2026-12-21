@@ -45,7 +45,7 @@ export async function PUT(req: Request) {
       }),
       db.lesson.findUnique({
         where: { id: lessonId },
-        select: { number: true, title: true, dueDate: true, assignmentCount: true },
+        select: { number: true, title: true, dueDate: true, dueDate2: true, dueDate3: true, assignmentCount: true },
       }),
       db.student.findUnique({
         where: { id: studentId },
@@ -77,24 +77,32 @@ export async function PUT(req: Request) {
     // Send Telegram notification if student is connected and something changed
     if (student?.telegramChatId && lesson) {
       const lessonName = lesson.title ?? `${lesson.number}-dars`;
-      const dateStr = lesson.dueDate
-        ? new Date(lesson.dueDate).toLocaleDateString("uz-UZ", { day: "2-digit", month: "long", year: "numeric" })
-        : null;
-      const lessonLine = dateStr ? `${lessonName} (${dateStr})` : lessonName;
+      const fmtDate = (d: Date | null | undefined) =>
+        d ? new Date(d).toLocaleDateString("uz-UZ", { day: "2-digit", month: "long", year: "numeric" }) : null;
+      const lessonLine = (due: Date | null | undefined) => {
+        const ds = fmtDate(due);
+        return ds ? `${lessonName} (${ds})` : lessonName;
+      };
 
       const changes: string[] = [];
 
       if ((attendance ?? null) !== (oldMark?.attendance ?? null)) {
-        changes.push(`📅 <b>Davomat</b> — ${lessonLine}\n   ${markLabel(attendance ?? null)}`);
+        changes.push(`📅 <b>Davomat</b> — ${lessonLine(lesson.dueDate)}\n   ${markLabel(attendance ?? null)}`);
       }
       if ((assignment ?? null) !== (oldMark?.assignment ?? null)) {
-        changes.push(`📌 <b>Topshiriq</b> — ${lessonLine}\n   ${markLabel(assignment ?? null)}`);
+        const due = fmtDate(lesson.dueDate);
+        const line = due ? `${lessonName} (muddat: ${due})` : lessonName;
+        changes.push(`📌 <b>Topshiriq</b> — ${line}\n   ${markLabel(assignment ?? null)}`);
       }
       if ((lesson.assignmentCount ?? 0) >= 2 && (assignment2 ?? null) !== (oldMark?.assignment2 ?? null)) {
-        changes.push(`📌 <b>Topshiriq 2</b> — ${lessonLine}\n   ${markLabel(assignment2 ?? null)}`);
+        const due = fmtDate(lesson.dueDate2);
+        const line = due ? `${lessonName} (muddat: ${due})` : lessonName;
+        changes.push(`📌 <b>Topshiriq 2</b> — ${line}\n   ${markLabel(assignment2 ?? null)}`);
       }
       if ((lesson.assignmentCount ?? 0) >= 3 && (assignment3 ?? null) !== (oldMark?.assignment3 ?? null)) {
-        changes.push(`📌 <b>Topshiriq 3</b> — ${lessonLine}\n   ${markLabel(assignment3 ?? null)}`);
+        const due = fmtDate(lesson.dueDate3);
+        const line = due ? `${lessonName} (muddat: ${due})` : lessonName;
+        changes.push(`📌 <b>Topshiriq 3</b> — ${line}\n   ${markLabel(assignment3 ?? null)}`);
       }
 
       if (changes.length > 0) {

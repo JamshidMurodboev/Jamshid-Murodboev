@@ -30,7 +30,7 @@ import {
 
 interface Lesson {
   id: string; number: number; title: string | null; order: number;
-  hasAttendance: boolean; assignmentCount: number; dueDate?: string | null;
+  hasAttendance: boolean; assignmentCount: number; dueDate?: string | null; dueDate2?: string | null; dueDate3?: string | null;
 }
 interface Student {
   id: string;
@@ -383,6 +383,8 @@ export function AttendanceTable({
   const [deleteLessonId, setDeleteLessonId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const [editDueDate, setEditDueDate] = useState("");
+  const [editDueDate2, setEditDueDate2] = useState("");
+  const [editDueDate3, setEditDueDate3] = useState("");
 
   // Add lesson dialog
   const [addOpen, setAddOpen] = useState(false);
@@ -390,6 +392,8 @@ export function AttendanceTable({
   const [addHasAttendance, setAddHasAttendance] = useState(true);
   const [addAssignmentCount, setAddAssignmentCount] = useState(1);
   const [addDueDate, setAddDueDate] = useState("");
+  const [addDueDate2, setAddDueDate2] = useState("");
+  const [addDueDate3, setAddDueDate3] = useState("");
 
   const [exporting, setExporting] = useState(false);
   const [captureMode, setCaptureMode] = useState(false);
@@ -454,6 +458,8 @@ export function AttendanceTable({
     setAddHasAttendance(true);
     setAddAssignmentCount(1);
     setAddDueDate("");
+    setAddDueDate2("");
+    setAddDueDate3("");
     setAddOpen(true);
   }
 
@@ -468,6 +474,8 @@ export function AttendanceTable({
           hasAttendance: addHasAttendance,
           assignmentCount: addAssignmentCount,
           dueDate: addDueDate || null,
+          dueDate2: addAssignmentCount >= 2 ? (addDueDate2 || null) : null,
+          dueDate3: addAssignmentCount >= 3 ? (addDueDate3 || null) : null,
         }),
       });
       if (!res.ok) throw new Error();
@@ -487,7 +495,7 @@ export function AttendanceTable({
       const res = await fetch(`/api/attendance/lessons/${editLesson.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: editTitle || null, dueDate: editDueDate || null }),
+        body: JSON.stringify({ title: editTitle || null, dueDate: editDueDate || null, dueDate2: editDueDate2 || null, dueDate3: editDueDate3 || null }),
       });
       if (!res.ok) throw new Error();
       const updated = await res.json();
@@ -759,7 +767,7 @@ export function AttendanceTable({
                           <span>{lessonTitle(l, lang)}</span>
                           {isAdmin && (
                             <div className="flex gap-0.5 ml-1">
-                              <button type="button" className="rounded p-0.5 hover:bg-white/20 transition-colors" onClick={() => { setEditLesson(l); setEditTitle(l.title ?? ""); setEditDueDate(l.dueDate ? l.dueDate.slice(0, 10) : ""); }}>
+                              <button type="button" className="rounded p-0.5 hover:bg-white/20 transition-colors" onClick={() => { setEditLesson(l); setEditTitle(l.title ?? ""); setEditDueDate(l.dueDate ? l.dueDate.slice(0, 10) : ""); setEditDueDate2(l.dueDate2 ? l.dueDate2.slice(0, 10) : ""); setEditDueDate3(l.dueDate3 ? l.dueDate3.slice(0, 10) : ""); }}>
                                 <Pencil className="h-3 w-3" />
                               </button>
                               <button type="button" className="rounded p-0.5 hover:bg-white/20 transition-colors text-red-300" onClick={() => setDeleteLessonId(l.id)}>
@@ -953,15 +961,22 @@ export function AttendanceTable({
               </div>
               <p className="text-xs text-muted-foreground">0 — {t.attendance.colAssignment.toLowerCase()} yo&apos;q</p>
             </div>
-            {addAssignmentCount > 0 && (
+            {addAssignmentCount >= 1 && (
               <div className="space-y-2">
-                <Label htmlFor="add-due-date">Vazifa muddati (ixtiyoriy)</Label>
-                <Input
-                  id="add-due-date"
-                  type="date"
-                  value={addDueDate}
-                  onChange={(e) => setAddDueDate(e.target.value)}
-                />
+                <Label htmlFor="add-due-date">{addAssignmentCount > 1 ? "Topshiriq 1 muddati (ixtiyoriy)" : "Vazifa muddati (ixtiyoriy)"}</Label>
+                <Input id="add-due-date" type="date" value={addDueDate} onChange={(e) => setAddDueDate(e.target.value)} />
+              </div>
+            )}
+            {addAssignmentCount >= 2 && (
+              <div className="space-y-2">
+                <Label htmlFor="add-due-date2">Topshiriq 2 muddati (ixtiyoriy)</Label>
+                <Input id="add-due-date2" type="date" value={addDueDate2} onChange={(e) => setAddDueDate2(e.target.value)} />
+              </div>
+            )}
+            {addAssignmentCount >= 3 && (
+              <div className="space-y-2">
+                <Label htmlFor="add-due-date3">Topshiriq 3 muddati (ixtiyoriy)</Label>
+                <Input id="add-due-date3" type="date" value={addDueDate3} onChange={(e) => setAddDueDate3(e.target.value)} />
               </div>
             )}
           </div>
@@ -981,15 +996,22 @@ export function AttendanceTable({
               <Label htmlFor="lesson-title">{t.attendance.lessonTitle}</Label>
               <Input id="lesson-title" value={editTitle} onChange={(e) => setEditTitle(e.target.value)} placeholder={editLesson ? t.attendance.lessonDefault(editLesson.number) : ""} />
             </div>
-            {(editLesson?.assignmentCount ?? 0) > 0 && (
+            {(editLesson?.assignmentCount ?? 0) >= 1 && (
               <div className="space-y-2">
-                <Label htmlFor="edit-due-date">Vazifa muddati (ixtiyoriy)</Label>
-                <Input
-                  id="edit-due-date"
-                  type="date"
-                  value={editDueDate}
-                  onChange={(e) => setEditDueDate(e.target.value)}
-                />
+                <Label htmlFor="edit-due-date">{(editLesson?.assignmentCount ?? 1) > 1 ? "Topshiriq 1 muddati (ixtiyoriy)" : "Vazifa muddati (ixtiyoriy)"}</Label>
+                <Input id="edit-due-date" type="date" value={editDueDate} onChange={(e) => setEditDueDate(e.target.value)} />
+              </div>
+            )}
+            {(editLesson?.assignmentCount ?? 0) >= 2 && (
+              <div className="space-y-2">
+                <Label htmlFor="edit-due-date2">Topshiriq 2 muddati (ixtiyoriy)</Label>
+                <Input id="edit-due-date2" type="date" value={editDueDate2} onChange={(e) => setEditDueDate2(e.target.value)} />
+              </div>
+            )}
+            {(editLesson?.assignmentCount ?? 0) >= 3 && (
+              <div className="space-y-2">
+                <Label htmlFor="edit-due-date3">Topshiriq 3 muddati (ixtiyoriy)</Label>
+                <Input id="edit-due-date3" type="date" value={editDueDate3} onChange={(e) => setEditDueDate3(e.target.value)} />
               </div>
             )}
           </div>

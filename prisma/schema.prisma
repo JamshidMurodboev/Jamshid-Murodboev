@@ -218,6 +218,8 @@ model Lesson {
   hasAttendance   Boolean   @default(true)
   assignmentCount Int       @default(1)
   dueDate         DateTime?
+  dueDate2        DateTime?
+  dueDate3        DateTime?
   createdAt       DateTime  @default(now())
   marks           Mark[]
 

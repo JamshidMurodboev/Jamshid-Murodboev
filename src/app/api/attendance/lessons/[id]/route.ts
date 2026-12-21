@@ -18,6 +18,8 @@ export async function PATCH(
         ...(data.hasAttendance !== undefined && { hasAttendance: data.hasAttendance }),
         ...(data.assignmentCount !== undefined && { assignmentCount: Math.max(0, Math.min(3, data.assignmentCount)) }),
         ...(data.dueDate !== undefined && { dueDate: data.dueDate ? new Date(data.dueDate) : null }),
+        ...(data.dueDate2 !== undefined && { dueDate2: data.dueDate2 ? new Date(data.dueDate2) : null }),
+        ...(data.dueDate3 !== undefined && { dueDate3: data.dueDate3 ? new Date(data.dueDate3) : null }),
       },
     });
     return NextResponse.json(lesson);
