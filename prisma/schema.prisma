@@ -38,8 +38,9 @@ model Scholarship {
   shortCode String               @unique
   active    Boolean              @default(true)
   createdAt DateTime             @default(now())
-  batches   BatchScholarship[]
-  students  StudentScholarship[]
+  batches            BatchScholarship[]
+  students           StudentScholarship[]
+  scholarshipLogins  ScholarshipLogin[]
 }
 
 model DiscountType {
@@ -138,6 +139,7 @@ model Student {
   createdAt           DateTime             @default(now())
   updatedAt           DateTime             @updatedAt
   scholarships        StudentScholarship[]
+  scholarshipLogins   ScholarshipLogin[]
   payments            Payment[]
   marks               Mark[]
 }
@@ -162,6 +164,20 @@ model StudentScholarship {
   scholarshipId String
 
   @@id([studentId, scholarshipId])
+}
+
+model ScholarshipLogin {
+  id            String      @id @default(cuid())
+  studentId     String
+  student       Student     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  scholarshipId String
+  scholarship   Scholarship @relation(fields: [scholarshipId], references: [id])
+  email         String
+  password      String
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@unique([studentId, scholarshipId])
 }
 
 model Payment {

@@ -17,6 +17,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Plus, Pencil, Trash2, GripVertical, Copy, Check, RefreshCw, Link, Unlink, Send, Search } from "lucide-react";
 import { useLanguage } from "@/context/lang-context";
 import { ContentPlanSettings } from "@/components/settings/content-plan-settings";
+import { AccountClient } from "@/components/account/account-client";
 
 interface Scholarship { id: string; name: string; shortCode: string; active: boolean }
 interface DiscountType { id: string; name: string; discountValue: number; isPercentage: boolean; active: boolean }
@@ -398,6 +399,7 @@ export function SettingsClient({ role }: { role: string }) {
           <TabsTrigger value="users">{t.settings.users}</TabsTrigger>
           <TabsTrigger value="bot" onClick={() => { if (tgStudents.length === 0 && !tgLoading) loadTelegramData(); }}>🤖 Bot</TabsTrigger>
           <TabsTrigger value="notifications">📣 Bildirishnomalar</TabsTrigger>
+          <TabsTrigger value="account">👤 Hisobim</TabsTrigger>
         </TabsList>
 
         {/* Scholarships Tab */}
@@ -999,6 +1001,11 @@ export function SettingsClient({ role }: { role: string }) {
 
             <ContentPlanSettings />
           </div>
+        </TabsContent>
+
+        {/* Account Tab */}
+        <TabsContent value="account">
+          <AccountClient />
         </TabsContent>
       </Tabs>
 

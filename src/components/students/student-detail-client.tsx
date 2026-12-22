@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ChevronLeft, Plus, Pencil, Trash2, GraduationCap, Phone, Calendar } from "lucide-react";
+import { ChevronLeft, Plus, Pencil, Trash2, GraduationCap, Phone, Calendar, Eye, EyeOff, Copy } from "lucide-react";
 import { formatDate, formatCurrency } from "@/lib/utils";
 import { computeDiscount } from "@/lib/payment-utils";
 import { useLanguage } from "@/context/lang-context";
@@ -57,6 +57,12 @@ interface Scholarship { id: string; name: string; shortCode: string }
 interface Package { id: string; name: string; listPrice: number }
 interface DiscountType { id: string; name: string }
 interface Batch { id: string; name: string }
+interface ScholarshipLogin {
+  scholarshipId: string;
+  email: string;
+  password: string;
+  scholarship: { id: string; name: string; shortCode: string };
+}
 
 const STATUS_VARIANT: Record<string, "success" | "warning" | "destructive"> = {
   PAID: "success", PENDING: "warning", OVERDUE: "destructive",
@@ -90,6 +96,13 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
   const [editInstDate, setEditInstDate] = useState("");
   const [editInstNotes, setEditInstNotes] = useState("");
   const [editPaymentDueDate, setEditPaymentDueDate] = useState("");
+  const [scholLogins, setScholLogins] = useState<ScholarshipLogin[]>([]);
+  const [scholLoginOpen, setScholLoginOpen] = useState(false);
+  const [scholLoginId, setScholLoginId] = useState("");
+  const [scholLoginEmail, setScholLoginEmail] = useState("");
+  const [scholLoginPass, setScholLoginPass] = useState("");
+  const [scholLoginSaving, setScholLoginSaving] = useState(false);
+  const [visiblePassIds, setVisiblePassIds] = useState<Set<string>>(new Set());
 
   interface InstRow { amount: string; paidDate: string; notes: string }
   const emptyInstRow = (): InstRow => ({ amount: "", paidDate: "", notes: "" });
@@ -104,6 +117,11 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
     if (res.ok) setStudent(await res.json());
   }
 
+  async function loadScholLogins() {
+    const res = await fetch(`/api/students/${studentId}/scholarship-logins`);
+    if (res.ok) setScholLogins(await res.json());
+  }
+
   useEffect(() => {
     Promise.all([
       loadStudent(),
@@ -111,11 +129,13 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
       fetch("/api/scholarships").then((r) => r.ok ? r.json() : []),
       fetch("/api/discount-types").then((r) => r.ok ? r.json() : []),
       fetch("/api/batches").then((r) => r.ok ? r.json() : []),
-    ]).then(([, s, sc, dt, bs]) => {
+      fetch(`/api/students/${studentId}/scholarship-logins`).then((r) => r.ok ? r.json() : []),
+    ]).then(([, s, sc, dt, bs, sl]) => {
       setStages(Array.isArray(s) ? s : []);
       setScholarships(Array.isArray(sc) ? sc : []);
       setDiscounts(Array.isArray(dt) ? dt : []);
       setBatches(Array.isArray(bs) ? bs : []);
+      setScholLogins(Array.isArray(sl) ? sl : []);
     }).finally(() => setLoading(false));
   }, [studentId]);
 
@@ -308,6 +328,36 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
     setEditOpen(true);
   }
 
+  async function saveScholLogin(e: React.FormEvent) {
+    e.preventDefault();
+    setScholLoginSaving(true);
+    try {
+      await fetch(`/api/students/${studentId}/scholarship-logins`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scholarshipId: scholLoginId, email: scholLoginEmail, password: scholLoginPass }),
+      });
+      await loadScholLogins();
+      setScholLoginOpen(false);
+      setScholLoginId(""); setScholLoginEmail(""); setScholLoginPass("");
+      toast({ title: t.common.saved ?? "Saqlandi" });
+    } catch {
+      toast({ title: t.common.error, variant: "destructive" });
+    } finally {
+      setScholLoginSaving(false);
+    }
+  }
+
+  async function deleteScholLogin(scholarshipId: string) {
+    await fetch(`/api/students/${studentId}/scholarship-logins`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ scholarshipId }),
+    });
+    await loadScholLogins();
+    toast({ title: t.common.deleted ?? "O'chirildi" });
+  }
+
   if (loading) return <StudentDetailSkeleton />;
   if (!student) return <div className="text-muted-foreground">{t.students.studentNotFound}</div>;
 
@@ -495,6 +545,105 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
 
       {/* Telegram linking card */}
       <TelegramCard student={student} onUpdate={loadStudent} />
+
+      {/* Scholarship Login Details */}
+      {student.scholarships.length > 0 && (
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between">
+            <CardTitle className="text-base">Stipendiya login ma'lumotlari</CardTitle>
+            <Button size="sm" onClick={() => { setScholLoginId(""); setScholLoginEmail(""); setScholLoginPass(""); setScholLoginOpen(true); }}>
+              <Plus className="mr-1 h-3.5 w-3.5" /> Qo'shish
+            </Button>
+          </CardHeader>
+          <CardContent>
+            {scholLogins.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Hali login ma'lumotlari kiritilmagan.</p>
+            ) : (
+              <div className="space-y-2">
+                {scholLogins.map((sl) => (
+                  <div key={sl.scholarshipId} className="flex items-center justify-between rounded-md border p-3 text-sm gap-3">
+                    <Badge variant="outline" className="shrink-0">{sl.scholarship.shortCode}</Badge>
+                    <div className="flex-1 min-w-0 space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="text-muted-foreground text-xs">Email:</span>
+                        <span className="font-medium truncate">{sl.email}</span>
+                        <button className="text-muted-foreground hover:text-foreground" onClick={() => { navigator.clipboard.writeText(sl.email); toast({ title: "Nusxalandi" }); }}>
+                          <Copy className="h-3 w-3" />
+                        </button>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-muted-foreground text-xs">Parol:</span>
+                        <span className="font-medium font-mono">
+                          {visiblePassIds.has(sl.scholarshipId) ? sl.password : "••••••••"}
+                        </span>
+                        <button className="text-muted-foreground hover:text-foreground" onClick={() => setVisiblePassIds((prev) => { const s = new Set(prev); s.has(sl.scholarshipId) ? s.delete(sl.scholarshipId) : s.add(sl.scholarshipId); return s; })}>
+                          {visiblePassIds.has(sl.scholarshipId) ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+                        </button>
+                        <button className="text-muted-foreground hover:text-foreground" onClick={() => { navigator.clipboard.writeText(sl.password); toast({ title: "Nusxalandi" }); }}>
+                          <Copy className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </div>
+                    <div className="flex gap-1 shrink-0">
+                      <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => { setScholLoginId(sl.scholarshipId); setScholLoginEmail(sl.email); setScholLoginPass(sl.password); setScholLoginOpen(true); }}>
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button size="icon" variant="ghost" className="h-7 w-7 text-destructive"><Trash2 className="h-3.5 w-3.5" /></Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>O'chirishni tasdiqlaysizmi?</AlertDialogTitle>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
+                            <AlertDialogAction onClick={() => deleteScholLogin(sl.scholarshipId)}>{t.common.delete ?? "O'chirish"}</AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Scholarship Login Dialog */}
+      <Dialog open={scholLoginOpen} onOpenChange={setScholLoginOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{scholLoginId ? "Login ma'lumotlarini tahrirlash" : "Login ma'lumotlarini qo'shish"}</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={saveScholLogin} className="space-y-4">
+            <div className="space-y-2">
+              <Label>Stipendiya</Label>
+              <Select value={scholLoginId} onValueChange={setScholLoginId} required>
+                <SelectTrigger><SelectValue placeholder="Tanlang..." /></SelectTrigger>
+                <SelectContent>
+                  {student.scholarships.map(({ scholarship: s }) => (
+                    <SelectItem key={s.id} value={s.id}>{s.name} ({s.shortCode})</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="sl-email">Email</Label>
+              <Input id="sl-email" type="text" value={scholLoginEmail} onChange={(e) => setScholLoginEmail(e.target.value)} required />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="sl-pass">Parol</Label>
+              <Input id="sl-pass" type="text" value={scholLoginPass} onChange={(e) => setScholLoginPass(e.target.value)} required />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setScholLoginOpen(false)}>{t.common.cancel}</Button>
+              <Button type="submit" disabled={scholLoginSaving || !scholLoginId}>{scholLoginSaving ? t.common.loading : t.common.save}</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
