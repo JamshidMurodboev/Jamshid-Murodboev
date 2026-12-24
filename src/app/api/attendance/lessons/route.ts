@@ -21,7 +21,11 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const session = await requireAdmin();
+    await requireAdmin();
+  } catch {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+  try {
     const { batchId, title, hasAttendance, assignmentCount, dueDate, dueDate2, dueDate3 } = await req.json();
     if (!batchId) return NextResponse.json({ error: "batchId required" }, { status: 400 });
 
@@ -42,9 +46,9 @@ export async function POST(req: Request) {
         dueDate3: dueDate3 ? new Date(dueDate3) : null,
       },
     });
-    void session;
     return NextResponse.json(lesson, { status: 201 });
-  } catch {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  } catch (err) {
+    console.error("[lessons POST]", err);
+    return NextResponse.json({ error: "Server error" }, { status: 500 });
   }
 }

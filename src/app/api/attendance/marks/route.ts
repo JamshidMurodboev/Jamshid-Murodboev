@@ -30,8 +30,13 @@ function markLabel(v: MarkVal): string {
 }
 
 export async function PUT(req: Request) {
+  let session;
   try {
-    const session = await requireAdmin();
+    session = await requireAdmin();
+  } catch {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+  try {
     const { lessonId, studentId, attendance, assignment, assignment2, assignment3 } = await req.json();
     if (!lessonId || !studentId) {
       return NextResponse.json({ error: "lessonId and studentId required" }, { status: 400 });
@@ -116,7 +121,8 @@ export async function PUT(req: Request) {
     }
 
     return NextResponse.json(mark);
-  } catch {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  } catch (err) {
+    console.error("[marks PUT]", err);
+    return NextResponse.json({ error: "Server error" }, { status: 500 });
   }
 }

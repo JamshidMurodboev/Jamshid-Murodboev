@@ -8,6 +8,10 @@ export async function PATCH(
 ) {
   try {
     await requireAdmin();
+  } catch {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+  try {
     const { id } = await params;
     const data = await req.json();
     const lesson = await db.lesson.update({
@@ -23,8 +27,9 @@ export async function PATCH(
       },
     });
     return NextResponse.json(lesson);
-  } catch {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  } catch (err) {
+    console.error("[lessons PATCH]", err);
+    return NextResponse.json({ error: "Server error" }, { status: 500 });
   }
 }
 
@@ -34,10 +39,15 @@ export async function DELETE(
 ) {
   try {
     await requireAdmin();
+  } catch {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+  try {
     const { id } = await params;
     await db.lesson.delete({ where: { id } });
     return NextResponse.json({ ok: true });
-  } catch {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  } catch (err) {
+    console.error("[lessons DELETE]", err);
+    return NextResponse.json({ error: "Server error" }, { status: 500 });
   }
 }

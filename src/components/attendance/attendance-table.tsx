@@ -510,7 +510,8 @@ export function AttendanceTable({
 
   async function deleteLesson(id: string) {
     try {
-      await fetch(`/api/attendance/lessons/${id}`, { method: "DELETE" });
+      const res = await fetch(`/api/attendance/lessons/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error();
       setLessons((prev) => prev.filter((l) => l.id !== id));
       setDeleteLessonId(null);
     } catch {
@@ -572,7 +573,7 @@ export function AttendanceTable({
         assignment3: field === "assignment3" ? newValue : (current?.assignment3 ?? null),
       }),
     })
-      .then((r) => r.json())
+      .then((r) => { if (!r.ok) throw new Error(); return r.json(); })
       .then((saved: MarkRecord) => {
         setMarks((prev) => { const next = new Map(prev); next.set(key, saved); return next; });
       })
