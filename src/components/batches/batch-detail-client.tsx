@@ -197,8 +197,8 @@ export function BatchDetailClient({ batchId, isAdmin }: { batchId: string; isAdm
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <Button variant="ghost" size="sm" onClick={() => router.back()}>
             <ChevronLeft className="mr-1 h-4 w-4" /> {t.common.back}
           </Button>
@@ -302,6 +302,7 @@ export function BatchDetailClient({ batchId, isAdmin }: { batchId: string; isAdm
               {batch.students.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{t.batches.noStudents}</p>
               ) : (
+                <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -327,6 +328,7 @@ export function BatchDetailClient({ batchId, isAdmin }: { batchId: string; isAdm
                     })}
                   </TableBody>
                 </Table>
+                </div>
               )}
             </CardContent>
           </Card>

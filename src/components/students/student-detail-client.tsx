@@ -678,7 +678,7 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
                         className="flex-1 flex items-center gap-3 text-left"
                         onClick={() => setExpandedPaymentId(isExpanded ? null : p.id)}
                       >
-                        <div className="flex-1 grid grid-cols-4 gap-2 text-sm">
+                        <div className="flex-1 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
                           <div>
                             <p className="text-xs text-muted-foreground">{t.payments.dueDate}</p>
                             <p className="font-medium">{formatDate(p.dueDate)}</p>

@@ -337,7 +337,7 @@ export function StudentsClient() {
           />
         </div>
         <Select value={selectedBatch} onValueChange={setSelectedBatch}>
-          <SelectTrigger className="w-44">
+          <SelectTrigger className="w-36 sm:w-44">
             <SelectValue placeholder={t.students.allBatches} />
           </SelectTrigger>
           <SelectContent>
@@ -348,7 +348,7 @@ export function StudentsClient() {
           </SelectContent>
         </Select>
         <Select value={stageFilter} onValueChange={setStageFilter}>
-          <SelectTrigger className="w-44">
+          <SelectTrigger className="w-36 sm:w-44">
             <SelectValue placeholder={t.students.allStages} />
           </SelectTrigger>
           <SelectContent>
@@ -359,7 +359,7 @@ export function StudentsClient() {
           </SelectContent>
         </Select>
         <Select value={balanceFilter} onValueChange={setBalanceFilter}>
-          <SelectTrigger className="w-44">
+          <SelectTrigger className="w-36 sm:w-44">
             <SelectValue placeholder={t.students.balanceStatus} />
           </SelectTrigger>
           <SelectContent>
@@ -369,7 +369,7 @@ export function StudentsClient() {
           </SelectContent>
         </Select>
         <Select value={packageFilter} onValueChange={setPackageFilter}>
-          <SelectTrigger className="w-44">
+          <SelectTrigger className="w-36 sm:w-44">
             <SelectValue placeholder={t.students.package} />
           </SelectTrigger>
           <SelectContent>

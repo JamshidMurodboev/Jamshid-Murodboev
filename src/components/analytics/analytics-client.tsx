@@ -202,7 +202,7 @@ export function AnalyticsClient() {
                 <BarChart data={data.revenueByBatch} layout="vertical" margin={{ left: 8, right: 16, top: 4, bottom: 4 }}>
                   <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="hsl(var(--border))" />
                   <XAxis type="number" tickFormatter={fmtCompact} tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
-                  <YAxis type="category" dataKey="name" width={90} tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
+                  <YAxis type="category" dataKey="name" width={80} tick={{ fontSize: 10 }} stroke="hsl(var(--muted-foreground))" />
                   <RechartTooltip content={<ChartTooltip />} />
                   <Legend wrapperStyle={{ fontSize: 11 }} />
                   <Bar dataKey="paid" name={t.payments.paid} fill="#22c55e" radius={[0, 3, 3, 0]} maxBarSize={18} />
@@ -225,7 +225,7 @@ export function AnalyticsClient() {
                 <BarChart data={data.studentsByStage} layout="vertical" margin={{ left: 8, right: 16, top: 4, bottom: 4 }}>
                   <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="hsl(var(--border))" />
                   <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
-                  <YAxis type="category" dataKey="name" width={90} tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
+                  <YAxis type="category" dataKey="name" width={80} tick={{ fontSize: 10 }} stroke="hsl(var(--muted-foreground))" />
                   <RechartTooltip content={<CountTooltip />} />
                   <Bar dataKey="count" name={t.dashboard.students} fill="#a855f7" radius={[0, 3, 3, 0]} maxBarSize={18} />
                 </BarChart>
@@ -343,7 +343,7 @@ export function AnalyticsClient() {
                 <BarChart data={data.studentsByDiscount} layout="vertical" margin={{ left: 8, right: 16, top: 4, bottom: 4 }}>
                   <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="hsl(var(--border))" />
                   <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
-                  <YAxis type="category" dataKey="name" width={110} tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
+                  <YAxis type="category" dataKey="name" width={90} tick={{ fontSize: 10 }} stroke="hsl(var(--muted-foreground))" />
                   <RechartTooltip content={<CountTooltip />} />
                   <Bar dataKey="count" name={t.dashboard.students} fill="#06b6d4" radius={[0, 3, 3, 0]} maxBarSize={18} />
                 </BarChart>
