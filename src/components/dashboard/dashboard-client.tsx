@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -203,6 +203,24 @@ export function DashboardClient() {
   );
 }
 
+function useCountUp(target: number, duration = 600) {
+  const [display, setDisplay] = useState(0);
+  const rafRef = useRef<number>(0);
+  useEffect(() => {
+    if (target === 0) { setDisplay(0); return; }
+    const start = performance.now();
+    const tick = (now: number) => {
+      const progress = Math.min((now - start) / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setDisplay(Math.round(eased * target));
+      if (progress < 1) rafRef.current = requestAnimationFrame(tick);
+    };
+    rafRef.current = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafRef.current);
+  }, [target, duration]);
+  return display;
+}
+
 function StatCard({ title, value, sub, icon, highlight, color }: {
   title: string; value: string; sub?: string; icon: React.ReactNode;
   highlight?: boolean; color?: "blue" | "green" | "red" | "purple";
@@ -214,14 +232,22 @@ function StatCard({ title, value, sub, icon, highlight, color }: {
     purple: "bg-purple-100 text-purple-600 dark:bg-purple-900/30 dark:text-purple-400",
   }[color ?? "blue"];
 
+  // Extract leading number for count-up, keep suffix (e.g. "%" or currency symbol+commas)
+  const numMatch = value.match(/^([^\d]*)(\d[\d\s,.]*)(.*)$/);
+  const rawNum = numMatch ? parseFloat(numMatch[2].replace(/[\s,.]/g, "")) : null;
+  const animated = useCountUp(rawNum ?? 0);
+  const displayValue = rawNum !== null
+    ? value.replace(numMatch![2], animated.toLocaleString())
+    : value;
+
   return (
-    <Card className={highlight ? "border-destructive/50" : ""}>
+    <Card className={`hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 ${highlight ? "border-destructive/50" : ""}`}>
       <CardHeader className="flex flex-row items-center justify-between pb-2">
         <CardTitle className="text-sm font-medium text-muted-foreground">{title}</CardTitle>
         <span className={`rounded-lg p-2 ${iconBg}`}>{icon}</span>
       </CardHeader>
       <CardContent>
-        <p className={`text-2xl font-bold ${highlight ? "text-red-600 dark:text-red-400" : ""}`}>{value}</p>
+        <p className={`text-2xl font-bold count-up ${highlight ? "text-red-600 dark:text-red-400" : ""}`}>{displayValue}</p>
         {sub && <p className="mt-1 text-xs text-muted-foreground">{sub}</p>}
       </CardContent>
     </Card>
