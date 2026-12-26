@@ -26,7 +26,7 @@ export async function POST(req: Request) {
       students.map((s) =>
         db.student.update({
           where: { id: s.id },
-          data: { linkToken: randomBytes(4).toString("hex").toUpperCase() },
+          data: { linkToken: randomBytes(16).toString("hex").toUpperCase() },
         })
       )
     );

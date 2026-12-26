@@ -18,10 +18,19 @@ export async function POST(req: Request) {
     }
 
     const webhookUrl = `${baseUrl}/api/telegram/webhook`;
+    const webhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
+    if (!webhookSecret) {
+      return NextResponse.json({ error: "TELEGRAM_WEBHOOK_SECRET not set" }, { status: 500 });
+    }
+
     const res = await fetch(`https://api.telegram.org/bot${token}/setWebhook`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ url: webhookUrl, allowed_updates: ["message", "callback_query"] }),
+      body: JSON.stringify({
+        url: webhookUrl,
+        allowed_updates: ["message", "callback_query"],
+        secret_token: webhookSecret,
+      }),
     });
     const data = await res.json();
     return NextResponse.json(data);
