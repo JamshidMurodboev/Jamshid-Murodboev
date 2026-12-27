@@ -50,7 +50,7 @@ export async function PUT(req: Request) {
       }),
       db.lesson.findUnique({
         where: { id: lessonId },
-        select: { number: true, title: true, dueDate: true, dueDate2: true, dueDate3: true, assignmentCount: true },
+        select: { number: true, title: true, dueDate: true, dueDate2: true, dueDate3: true, assignmentCount: true, assignmentTitle: true, assignmentTitle2: true, assignmentTitle3: true },
       }),
       db.student.findUnique({
         where: { id: studentId },
@@ -81,41 +81,47 @@ export async function PUT(req: Request) {
 
     // Send Telegram notification if student is connected and something changed
     if (student?.telegramChatId && lesson) {
-      const lessonName = lesson.title ?? `${lesson.number}-dars`;
+      const lessonName = lesson.title ? `${lesson.number}-dars: ${lesson.title}` : `${lesson.number}-dars`;
       const fmtDate = (d: Date | null | undefined) =>
-        d ? new Date(d).toLocaleDateString("uz-UZ", { day: "2-digit", month: "long", year: "numeric" }) : null;
-      const lessonLine = (due: Date | null | undefined) => {
-        const ds = fmtDate(due);
-        return ds ? `${lessonName} (${ds})` : lessonName;
+        d ? new Date(d).toLocaleDateString("uz-UZ", { day: "numeric", month: "long", year: "numeric" }) : null;
+
+      const isMultiTask = (lesson.assignmentCount ?? 1) >= 2;
+
+      const attendanceChanged = (attendance ?? null) !== (oldMark?.attendance ?? null);
+      const assignment1Changed = (assignment ?? null) !== (oldMark?.assignment ?? null);
+      const assignment2Changed = (lesson.assignmentCount ?? 0) >= 2 && (assignment2 ?? null) !== (oldMark?.assignment2 ?? null);
+      const assignment3Changed = (lesson.assignmentCount ?? 0) >= 3 && (assignment3 ?? null) !== (oldMark?.assignment3 ?? null);
+
+      const makeAttendanceMsg = (val: MarkVal) => {
+        const statusLine =
+          val === "done" ? "✅ Siz ushbu darsga qatnashdingiz deb belgilandingiz."
+          : val === "missed" ? "❌ Siz ushbu darsga qatnashmadingiz deb belgilandingiz."
+          : val === "excused" ? "⚠️ Siz ushbu darsga uzurli sabab bilan qatnashmadingiz deb belgilandingiz."
+          : "— Davomat belgisi tozalandi.";
+        return `🔔 <b>Baholash yangilandi</b>\n\n📅 <b>Davomat</b> — ${lessonName}\n${statusLine}\n\n🔄 To'liq holatni ko'rish uchun "Mening Holatim" tugmasini bosing.`;
       };
 
-      const changes: string[] = [];
+      const makeTaskMsg = (taskNum: number | null, val: MarkVal, due: Date | null | undefined, taskTitle: string | null | undefined) => {
+        const dueStr = fmtDate(due);
+        const header = taskNum ? `📌 <b>${taskNum}-topshiriq</b> — ${lessonName}` : `📌 <b>Topshiriq</b> — ${lessonName}`;
+        const deadlineLine = dueStr ? `Muddat: ${dueStr}` : null;
+        const titlePart = taskTitle ? ` [${taskTitle}]` : "";
+        const statusLine =
+          val === "done" ? `✅ Sizning ${taskNum ? `${taskNum}-` : ""}topshirig'ingiz${titlePart} Bajarildi deb belgilandi.`
+          : val === "missed" ? `❌ Sizning ${taskNum ? `${taskNum}-` : ""}topshirig'ingiz${titlePart} Bajarilmadi deb belgilandi.`
+          : val === "excused" ? `⚠️ Sizning ${taskNum ? `${taskNum}-` : ""}topshirig'ingiz${titlePart} Uzurli deb belgilandi.`
+          : `— Topshiriq belgisi tozalandi.`;
+        const lines = [header, deadlineLine, statusLine].filter(Boolean).join("\n");
+        return `🔔 <b>Baholash yangilandi</b>\n\n${lines}\n\n🔄 To'liq holatni ko'rish uchun "Mening Holatim" tugmasini bosing.`;
+      };
 
-      if ((attendance ?? null) !== (oldMark?.attendance ?? null)) {
-        changes.push(`📅 <b>Davomat</b> — ${lessonLine(lesson.dueDate)}\n   ${markLabel(attendance ?? null)}`);
-      }
-      if ((assignment ?? null) !== (oldMark?.assignment ?? null)) {
-        const due = fmtDate(lesson.dueDate);
-        const line = due ? `${lessonName} (muddat: ${due})` : lessonName;
-        changes.push(`📌 <b>Topshiriq</b> — ${line}\n   ${markLabel(assignment ?? null)}`);
-      }
-      if ((lesson.assignmentCount ?? 0) >= 2 && (assignment2 ?? null) !== (oldMark?.assignment2 ?? null)) {
-        const due = fmtDate(lesson.dueDate2);
-        const line = due ? `${lessonName} (muddat: ${due})` : lessonName;
-        changes.push(`📌 <b>Topshiriq 2</b> — ${line}\n   ${markLabel(assignment2 ?? null)}`);
-      }
-      if ((lesson.assignmentCount ?? 0) >= 3 && (assignment3 ?? null) !== (oldMark?.assignment3 ?? null)) {
-        const due = fmtDate(lesson.dueDate3);
-        const line = due ? `${lessonName} (muddat: ${due})` : lessonName;
-        changes.push(`📌 <b>Topshiriq 3</b> — ${line}\n   ${markLabel(assignment3 ?? null)}`);
-      }
+      const msgs: string[] = [];
+      if (attendanceChanged) msgs.push(makeAttendanceMsg(attendance ?? null));
+      if (assignment1Changed) msgs.push(makeTaskMsg(isMultiTask ? 1 : null, assignment ?? null, lesson.dueDate, lesson.assignmentTitle));
+      if (assignment2Changed) msgs.push(makeTaskMsg(2, assignment2 ?? null, lesson.dueDate2, lesson.assignmentTitle2));
+      if (assignment3Changed) msgs.push(makeTaskMsg(3, assignment3 ?? null, lesson.dueDate3, lesson.assignmentTitle3));
 
-      if (changes.length > 0) {
-        const msg =
-          `🔔 <b>Baholash yangilandi</b>\n\n` +
-          changes.join("\n\n") +
-          `\n\n🔄 To'liq holatni ko'rish uchun "Mening Holatim" tugmasini bosing.`;
-        // Fire-and-forget — don't block response
+      for (const msg of msgs) {
         sendTelegramMessage(student.telegramChatId, msg).catch(() => {});
       }
     }

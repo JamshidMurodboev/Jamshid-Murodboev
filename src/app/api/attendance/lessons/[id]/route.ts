@@ -24,6 +24,9 @@ export async function PATCH(
         ...(data.dueDate !== undefined && { dueDate: data.dueDate ? new Date(data.dueDate) : null }),
         ...(data.dueDate2 !== undefined && { dueDate2: data.dueDate2 ? new Date(data.dueDate2) : null }),
         ...(data.dueDate3 !== undefined && { dueDate3: data.dueDate3 ? new Date(data.dueDate3) : null }),
+        ...(data.assignmentTitle !== undefined && { assignmentTitle: data.assignmentTitle || null }),
+        ...(data.assignmentTitle2 !== undefined && { assignmentTitle2: data.assignmentTitle2 || null }),
+        ...(data.assignmentTitle3 !== undefined && { assignmentTitle3: data.assignmentTitle3 || null }),
       },
     });
     return NextResponse.json(lesson);

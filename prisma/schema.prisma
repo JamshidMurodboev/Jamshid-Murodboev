@@ -231,11 +231,14 @@ model Lesson {
   number          Int
   title           String?
   order           Int
-  hasAttendance   Boolean   @default(true)
-  assignmentCount Int       @default(1)
-  dueDate         DateTime?
-  dueDate2        DateTime?
-  dueDate3        DateTime?
+  hasAttendance    Boolean   @default(true)
+  assignmentCount  Int       @default(1)
+  dueDate          DateTime?
+  dueDate2         DateTime?
+  dueDate3         DateTime?
+  assignmentTitle  String?
+  assignmentTitle2 String?
+  assignmentTitle3 String?
   createdAt       DateTime  @default(now())
   marks           Mark[]
 

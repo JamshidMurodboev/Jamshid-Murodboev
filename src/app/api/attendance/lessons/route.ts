@@ -26,7 +26,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   try {
-    const { batchId, title, hasAttendance, assignmentCount, dueDate, dueDate2, dueDate3 } = await req.json();
+    const { batchId, title, hasAttendance, assignmentCount, dueDate, dueDate2, dueDate3, assignmentTitle, assignmentTitle2, assignmentTitle3 } = await req.json();
     if (!batchId) return NextResponse.json({ error: "batchId required" }, { status: 400 });
 
     const existing = await db.lesson.findMany({ where: { batchId }, orderBy: { order: "asc" } });
@@ -44,6 +44,9 @@ export async function POST(req: Request) {
         dueDate: dueDate ? new Date(dueDate) : null,
         dueDate2: dueDate2 ? new Date(dueDate2) : null,
         dueDate3: dueDate3 ? new Date(dueDate3) : null,
+        assignmentTitle: assignmentTitle ?? null,
+        assignmentTitle2: assignmentTitle2 ?? null,
+        assignmentTitle3: assignmentTitle3 ?? null,
       },
     });
     return NextResponse.json(lesson, { status: 201 });
