@@ -66,6 +66,7 @@ export function SendClient({ batches, packages, scholarships, students }: Props)
   const [previewFilter, setPreviewFilter] = useState<"all" | "sending" | "skipped">("all");
   const [studentSearch, setStudentSearch] = useState("");
   const [recipientSearch, setRecipientSearch] = useState("");
+  const [deselected, setDeselected] = useState<Set<string>>(new Set());
 
   function buildFilter(): string {
     if (filterKind === "batch") return selectedBatch ? `batch:${selectedBatch}` : "all";
@@ -97,7 +98,7 @@ export function SendClient({ batches, packages, scholarships, students }: Props)
     if (!preview) return;
     setSending(true);
     const items = preview.recipients
-      .filter((r) => r.chatId && r.messages.length > 0)
+      .filter((r) => r.chatId && r.messages.length > 0 && !deselected.has(r.id))
       .flatMap((r) => r.messages.map((msg) => ({ chatId: r.chatId!, message: msg })));
 
     try {
@@ -124,6 +125,7 @@ export function SendClient({ batches, packages, scholarships, students }: Props)
     setExpandedRow(null);
     setRecipientSearch("");
     setStudentSearch("");
+    setDeselected(new Set());
   }
 
   function toggleStudent(id: string) {
@@ -259,6 +261,27 @@ export function SendClient({ batches, packages, scholarships, students }: Props)
   if (step === "preview" && preview) {
     const sendable = preview.recipients.filter((r) => r.chatId && r.messages.length > 0);
     const skipped = preview.recipients.filter((r) => !r.chatId || r.messages.length === 0);
+    const willSendCount = sendable.filter((r) => !deselected.has(r.id)).length;
+    const allSelected = sendable.length > 0 && sendable.every((r) => !deselected.has(r.id));
+    const noneSelected = sendable.every((r) => deselected.has(r.id));
+
+    function toggleDeselect(id: string, e: React.MouseEvent) {
+      e.stopPropagation();
+      setDeselected((prev) => {
+        const next = new Set(prev);
+        if (next.has(id)) next.delete(id); else next.add(id);
+        return next;
+      });
+    }
+    function toggleAll(e: React.MouseEvent) {
+      e.stopPropagation();
+      if (noneSelected || !allSelected) {
+        setDeselected(new Set());
+      } else {
+        setDeselected(new Set(sendable.map((r) => r.id)));
+      }
+    }
+
     const baseList =
       previewFilter === "sending" ? sendable :
       previewFilter === "skipped" ? skipped :
@@ -270,7 +293,7 @@ export function SendClient({ batches, packages, scholarships, students }: Props)
     return (
       <div className="space-y-5">
         <div className="flex items-center gap-3">
-          <Button variant="ghost" size="sm" onClick={() => { setStep("compose"); setRecipientSearch(""); }}>
+          <Button variant="ghost" size="sm" onClick={() => { setStep("compose"); setRecipientSearch(""); setDeselected(new Set()); }}>
             <ChevronLeft className="mr-1 h-4 w-4" /> Orqaga
           </Button>
           <h2 className="font-semibold text-lg">Ko&apos;rib chiqish</h2>
@@ -282,11 +305,11 @@ export function SendClient({ batches, packages, scholarships, students }: Props)
             <div className="text-xs text-muted-foreground mt-1">Jami talabalar</div>
           </Card>
           <Card className="p-4 text-center border-green-500/40">
-            <div className="text-2xl font-bold text-green-600">{sendable.length}</div>
+            <div className="text-2xl font-bold text-green-600">{willSendCount}</div>
             <div className="text-xs text-muted-foreground mt-1">Yuboriladi ({preview.totalMessages} ta xabar)</div>
           </Card>
           <Card className="p-4 text-center border-red-500/30">
-            <div className="text-2xl font-bold text-red-500">{skipped.length}</div>
+            <div className="text-2xl font-bold text-red-500">{skipped.length + (sendable.length - willSendCount)}</div>
             <div className="text-xs text-muted-foreground mt-1">O&apos;tkazib yuboriladi</div>
           </Card>
         </div>
@@ -332,6 +355,16 @@ export function SendClient({ batches, packages, scholarships, students }: Props)
               <table className="w-full text-sm">
                 <thead className="border-b bg-muted/40">
                   <tr>
+                    <th className="px-4 py-3 w-10">
+                      <input
+                        type="checkbox"
+                        checked={allSelected}
+                        onChange={() => {}}
+                        onClick={toggleAll}
+                        className="h-4 w-4 cursor-pointer"
+                        title={allSelected ? "Hammasini olib tashlash" : "Hammasini tanlash"}
+                      />
+                    </th>
                     <th className="px-4 py-3 text-left font-medium">Talaba</th>
                     <th className="px-4 py-3 text-left font-medium">Telegram</th>
                     <th className="px-4 py-3 text-left font-medium">Xabarlar</th>
@@ -341,13 +374,27 @@ export function SendClient({ batches, packages, scholarships, students }: Props)
                 <tbody className="divide-y">
                   {filteredRecipients.map((r) => {
                     const willSend = !!(r.chatId && r.messages.length > 0);
+                    const isDeselected = deselected.has(r.id);
                     const isExpanded = expandedRow === r.id;
                     return (
                       <Fragment key={r.id}>
                         <tr
-                          className={`transition-colors cursor-pointer hover:bg-muted/30 ${!willSend ? "opacity-60" : ""}`}
+                          className={`transition-colors cursor-pointer hover:bg-muted/30 ${(!willSend || isDeselected) ? "opacity-50" : ""}`}
                           onClick={() => setExpandedRow(isExpanded ? null : r.id)}
                         >
+                          <td className="px-4 py-3">
+                            {willSend ? (
+                              <input
+                                type="checkbox"
+                                checked={!isDeselected}
+                                onChange={() => {}}
+                                onClick={(e) => toggleDeselect(r.id, e)}
+                                className="h-4 w-4 cursor-pointer"
+                              />
+                            ) : (
+                              <input type="checkbox" disabled checked={false} className="h-4 w-4 opacity-30" />
+                            )}
+                          </td>
                           <td className="px-4 py-3">
                             <div className="font-medium">{r.fullName}</div>
                             {!willSend && r.skipReason && (
@@ -381,7 +428,7 @@ export function SendClient({ batches, packages, scholarships, students }: Props)
                         </tr>
                         {isExpanded && (
                           <tr>
-                            <td colSpan={4} className="px-5 pb-4 pt-0 bg-muted/20">
+                            <td colSpan={5} className="px-5 pb-4 pt-0 bg-muted/20">
                               {willSend
                                 ? <div className="space-y-2 mt-2">
                                     {r.messages.map((msg, i) => (
@@ -409,7 +456,7 @@ export function SendClient({ batches, packages, scholarships, students }: Props)
                   })}
                   {filteredRecipients.length === 0 && (
                     <tr>
-                      <td colSpan={4} className="px-4 py-8 text-center text-sm text-muted-foreground">
+                      <td colSpan={5} className="px-4 py-8 text-center text-sm text-muted-foreground">
                         Bu filtr bo&apos;yicha talabalar yo&apos;q.
                       </td>
                     </tr>
@@ -420,7 +467,7 @@ export function SendClient({ batches, packages, scholarships, students }: Props)
           </CardContent>
         </Card>
 
-        {sendable.length > 0 && (
+        {willSendCount > 0 && (
           <div className="flex justify-between items-center">
             <p className="text-sm text-muted-foreground">
               <AlertCircle className="inline h-4 w-4 mr-1" />
@@ -428,11 +475,11 @@ export function SendClient({ batches, packages, scholarships, students }: Props)
             </p>
             <Button onClick={handleSend} disabled={sending} className="min-w-40">
               <Send className="mr-2 h-4 w-4" />
-              {sending ? "Yuborilmoqda..." : `✅ Yuborish (${sendable.length} ta talaba)`}
+              {sending ? "Yuborilmoqda..." : `✅ Yuborish (${willSendCount} ta talaba)`}
             </Button>
           </div>
         )}
-        {sendable.length === 0 && (
+        {willSendCount === 0 && (
           <p className="text-sm text-muted-foreground text-center py-4">
             Hech kim xabar olmaydi. Filtr yoki xabar turini o&apos;zgartiring.
           </p>
