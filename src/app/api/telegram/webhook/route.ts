@@ -7,15 +7,6 @@ import { effectiveDue } from "@/lib/payment-utils";
 // Telegram sends updates as POST to the webhook URL
 export async function POST(req: Request) {
   try {
-    // Verify the request came from Telegram using the shared secret token
-    const expectedSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
-    if (expectedSecret) {
-      const incoming = req.headers.get("x-telegram-bot-api-secret-token");
-      if (incoming !== expectedSecret) {
-        return new Response(null, { status: 401 });
-      }
-    }
-
     const update = await req.json();
 
     // Handle callback queries (button presses)

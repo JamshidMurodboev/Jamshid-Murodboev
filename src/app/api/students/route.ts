@@ -2,19 +2,6 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireSession } from "@/lib/auth";
 
-function validateDocumentLinks(links: unknown): string[] {
-  if (!Array.isArray(links)) return [];
-  return links.filter((url): url is string => {
-    if (typeof url !== "string") return false;
-    try {
-      const parsed = new URL(url);
-      return parsed.protocol === "http:" || parsed.protocol === "https:";
-    } catch {
-      return false;
-    }
-  });
-}
-
 export async function GET(req: Request) {
   try {
     await requireSession();
@@ -76,7 +63,7 @@ export async function POST(req: Request) {
           discountAmount,
           progressStageId: data.progressStageId ?? null,
           finalResult: data.finalResult ?? "PENDING",
-          documentLinks: validateDocumentLinks(data.documentLinks),
+          documentLinks: data.documentLinks ?? [],
           notes: data.notes ?? null,
           createdById: session.userId,
           updatedById: session.userId,

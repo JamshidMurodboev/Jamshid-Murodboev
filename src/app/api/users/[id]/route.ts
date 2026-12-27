@@ -25,11 +25,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       select: { id: true, name: true, email: true, role: true, telegramChatId: true },
     });
     return NextResponse.json(user);
-  } catch (err) {
-    if (err instanceof Error && (err.message === "Unauthorized" || err.message === "Forbidden")) {
-      return NextResponse.json({ error: err.message }, { status: err.message === "Unauthorized" ? 401 : 403 });
-    }
-    console.error(err);
+  } catch {
     return NextResponse.json({ error: "Failed to update" }, { status: 500 });
   }
 }
@@ -40,11 +36,7 @@ export async function DELETE(_: Request, { params }: { params: Promise<{ id: str
     const { id } = await params;
     await db.user.delete({ where: { id } });
     return NextResponse.json({ ok: true });
-  } catch (err) {
-    if (err instanceof Error && (err.message === "Unauthorized" || err.message === "Forbidden")) {
-      return NextResponse.json({ error: err.message }, { status: err.message === "Unauthorized" ? 401 : 403 });
-    }
-    console.error(err);
+  } catch {
     return NextResponse.json({ error: "Failed to delete" }, { status: 500 });
   }
 }

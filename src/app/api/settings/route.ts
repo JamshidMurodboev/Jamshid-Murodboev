@@ -27,11 +27,7 @@ export async function PATCH(req: Request) {
       )
     );
     return NextResponse.json({ ok: true });
-  } catch (err) {
-    if (err instanceof Error && (err.message === "Unauthorized" || err.message === "Forbidden")) {
-      return NextResponse.json({ error: err.message }, { status: err.message === "Unauthorized" ? 401 : 403 });
-    }
-    console.error(err);
+  } catch {
     return NextResponse.json({ error: "Failed to update" }, { status: 500 });
   }
 }

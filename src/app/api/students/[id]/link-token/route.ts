@@ -9,8 +9,8 @@ export async function POST(_: Request, { params }: { params: Promise<{ id: strin
     await requireAdmin();
     const { id } = await params;
 
-    // 128-bit token (32 hex chars) for adequate entropy against guessing
-    const token = randomBytes(16).toString("hex").toUpperCase();
+    // Generate a short random token: 8 hex chars (4 bytes)
+    const token = randomBytes(4).toString("hex").toUpperCase();
 
     const student = await db.student.update({
       where: { id },
