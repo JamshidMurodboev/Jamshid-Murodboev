@@ -771,34 +771,6 @@ export function AttendanceTable({
         </div>
       ) : (
         <>
-          {/* Overdue suggestion banner */}
-          {(() => {
-            const now = new Date();
-            const overdueLessons = lessons.filter((l) => {
-              const fields: { field: MarkField; due: string | null | undefined }[] = [];
-              if (l.assignmentCount >= 1) fields.push({ field: "assignment", due: l.dueDate });
-              if (l.assignmentCount >= 2) fields.push({ field: "assignment2", due: l.dueDate2 });
-              if (l.assignmentCount >= 3) fields.push({ field: "assignment3", due: l.dueDate3 });
-              return fields.some(({ field, due }) => {
-                if (!due) return false;
-                const deadline = new Date(due);
-                deadline.setHours(23, 59, 59, 999);
-                if (deadline >= now) return false;
-                return students.some((s) => !marks.get(markKey(l.id, s.id))?.[field]);
-              });
-            });
-            if (overdueLessons.length === 0) return null;
-            return (
-              <div className="flex items-start gap-2 rounded-lg border border-amber-500/50 bg-amber-50 dark:bg-amber-950/20 px-4 py-3 text-sm text-amber-800 dark:text-amber-300">
-                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-500" />
-                <span>
-                  <span className="font-medium">Muddati o&apos;tgan topshiriqlar:</span>{" "}
-                  {overdueLessons.map((l) => lessonTitle(l, lang)).join(", ")} — ba&apos;zi talabalar uchun baho kiritilmagan. Belgilashni ko&apos;rib chiqing.
-                </span>
-              </div>
-            );
-          })()}
-
           {/* Scrollable table */}
           <div className="overflow-auto rounded-lg border">
             <table className="border-collapse text-sm" style={{ minWidth: "100%" }}>
