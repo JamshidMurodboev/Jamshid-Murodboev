@@ -20,12 +20,13 @@ export async function GET(req: Request) {
   }
 }
 
-type MarkVal = "done" | "missed" | "excused" | null;
+type MarkVal = "done" | "missed" | "excused" | "free" | null;
 
 function markLabel(v: MarkVal): string {
   if (v === "done") return "✅ Bajarildi";
   if (v === "missed") return "❌ Bajarilmadi";
   if (v === "excused") return "⚠️ Uzurli";
+  if (v === "free") return "⬜ Erkin";
   return "— (tozalandi)";
 }
 

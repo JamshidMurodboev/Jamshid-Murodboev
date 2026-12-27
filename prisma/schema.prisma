@@ -222,6 +222,7 @@ enum MarkValue {
   done
   missed
   excused
+  free
 }
 
 model Lesson {

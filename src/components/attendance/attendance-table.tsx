@@ -65,11 +65,11 @@ function markKey(lessonId: string, studentId: string) {
 // ─── Cell component ───────────────────────────────────────────────────────────
 
 function MarkCell({
-  value, isAdmin, pending, onClick, onKeyDown, tabIndex, dataCell,
+  value, isAdmin, pending, onClick, onKeyDown, tabIndex, dataCell, overdueEmpty,
 }: {
   value: MarkValue; isAdmin: boolean; pending: boolean;
   onClick: () => void; onKeyDown: (e: React.KeyboardEvent) => void;
-  tabIndex: number; dataCell: string;
+  tabIndex: number; dataCell: string; overdueEmpty?: boolean;
 }) {
   const { t, lang } = useLanguage();
   const icon = value ? ICON[value] : null;
@@ -78,8 +78,11 @@ function MarkCell({
   const interactive = isAdmin
     ? "cursor-pointer hover:ring-2 hover:ring-offset-1 hover:ring-primary/40 focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-primary"
     : "cursor-default";
+  const ariaLabel = value === "free" ? "Erkin"
+    : value ? t.attendance[`mark${value.charAt(0).toUpperCase()}${value.slice(1)}` as "markDone"]
+    : t.attendance.markEmpty;
   return (
-    <td className="border border-border/40 text-center px-1 py-1" style={{ minWidth: 40 }}>
+    <td className="border border-border/40 text-center px-1 py-1" style={{ minWidth: 40, background: overdueEmpty ? "#fee2e2" : undefined }}>
       <button
         type="button"
         className={`${base} ${interactive} ${pending ? "opacity-50" : ""}`}
@@ -88,7 +91,7 @@ function MarkCell({
         onKeyDown={isAdmin ? onKeyDown : undefined}
         tabIndex={isAdmin ? tabIndex : -1}
         data-cell={dataCell}
-        aria-label={value ? t.attendance[`mark${value.charAt(0).toUpperCase()}${value.slice(1)}` as "markDone"] : t.attendance.markEmpty}
+        aria-label={ariaLabel}
       >
         {icon ?? <span className="text-muted-foreground/30 text-xs">·</span>}
       </button>
@@ -847,19 +850,26 @@ export function AttendanceTable({
                       {lessons.map((l, li) => {
                         const m = marks.get(markKey(l.id, s.id));
                         const fields = lessonFields(l);
-                        return fields.map((field, fi) => (
+                        const today = new Date(); today.setHours(23, 59, 59, 999);
+                        return fields.map((field, fi) => {
+                          const due = field === "assignment" ? l.dueDate : field === "assignment2" ? l.dueDate2 : field === "assignment3" ? l.dueDate3 : null;
+                          const cellValue = m?.[field] ?? null;
+                          const overdueEmpty = field !== "attendance" && due != null && new Date(due) <= today && cellValue == null;
+                          return (
                           <MarkCell
                             key={`${l.id}-${s.id}-${field}`}
-                            value={m?.[field] ?? null}
+                            value={cellValue}
                             isAdmin={isAdmin}
                             pending={pendingCells.has(`${markKey(l.id, s.id)}-${field}`)}
                             onClick={() => cycleMark(l.id, s.id, field)}
                             onKeyDown={(e) => handleCellKeyDown(e, l.id, s.id, field, li, si)}
                             tabIndex={si * lessons.length * 4 + li * 4 + fi}
                             dataCell={`${l.id}-${s.id}-${field}`}
+                            overdueEmpty={overdueEmpty}
                           />
-                        ));
-                      })}
+                          );
+                        })}
+                      )}
                     </tr>
                   );
                 })}
@@ -925,6 +935,7 @@ export function AttendanceTable({
               { value: "done" as MarkValue, label: t.attendance.markDone, color: "#3aa655" },
               { value: "missed" as MarkValue, label: t.attendance.markMissed, color: "#d64545" },
               { value: "excused" as MarkValue, label: t.attendance.markExcused, color: "#e0a526" },
+              { value: "free" as MarkValue, label: "Erkin", color: "#9ca3af" },
               { value: null as MarkValue, label: t.attendance.markEmpty, color: "#888" },
             ] as { value: MarkValue; label: string; color: string }[]).map(({ value, label, color }) => {
               const selected = markDialog?.selectedValue === value;

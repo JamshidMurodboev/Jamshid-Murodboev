@@ -3,7 +3,7 @@ import jsPDF from "jspdf";
 import ExcelJS from "exceljs";
 import { TRANSLATIONS } from "@/constants/translations";
 
-export type MarkValue = "done" | "missed" | "excused" | null;
+export type MarkValue = "done" | "missed" | "excused" | "free" | null;
 
 export interface ExportLesson {
   id: string;
@@ -39,8 +39,8 @@ export interface ExportData {
   lang?: "uz" | "ru";
 }
 
-const ICON = { done: "✓", missed: "✕", excused: "!" } as const;
-const ICON_COLOR = { done: "#3aa655", missed: "#d64545", excused: "#e0a526" } as const;
+const ICON = { done: "✓", missed: "✕", excused: "!", free: "✓" } as const;
+const ICON_COLOR = { done: "#3aa655", missed: "#d64545", excused: "#e0a526", free: "#9ca3af" } as const;
 
 export function markLabel(v: MarkValue): string {
   if (!v) return "";
