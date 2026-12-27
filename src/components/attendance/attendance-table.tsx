@@ -810,7 +810,7 @@ export function AttendanceTable({
                         : field === "assignment" ? l.dueDate
                         : field === "assignment2" ? l.dueDate2
                         : l.dueDate3;
-                      const dueStr = due ? new Date(due).toLocaleDateString("uz-UZ", { day: "2-digit", month: "short" }) : null;
+                      const dueStr = due ? new Date(due).toLocaleDateString("en-GB") : null;
                       return (
                         <th key={`${l.id}-${field}`} className="bg-[#4f5d3a] text-white border border-white/20 text-center px-1 py-1 text-xs font-normal" style={{ minWidth: 40 }}>
                           <div>{fieldLabel(field)}</div>
