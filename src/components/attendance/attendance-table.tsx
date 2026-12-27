@@ -215,6 +215,9 @@ function ExportLayout({
     return f;
   }
 
+  const totalFields = lessons.reduce((s, l) => s + lFields(l).length, 0);
+  const containerWidth = Math.max(1200, 300 + totalFields * 80);
+
   function studentCounts(s: Student) {
     let missed = 0, excused = 0;
     for (const l of lessons) {
@@ -228,7 +231,7 @@ function ExportLayout({
   }
 
   return (
-    <div style={{ width: 1600, background: "#faf7f2", color: "#1a1a1a", fontFamily: "'Segoe UI', Arial, sans-serif", padding: "30px 36px 48px", boxSizing: "border-box" }}>
+    <div style={{ width: containerWidth, background: "#faf7f2", color: "#1a1a1a", fontFamily: "'Segoe UI', Arial, sans-serif", padding: "30px 36px 48px", boxSizing: "border-box" }}>
       <div style={{ marginBottom: 16 }}>
         <div style={{ fontSize: 26, fontWeight: 700, color: "#1a1a1a" }}>{t.attendance.title}</div>
         <div style={{ fontSize: 17, color: "#555", marginTop: 4 }}>{batchName}</div>
@@ -914,7 +917,7 @@ export function AttendanceTable({
       )}
 
       {/* Export layout — moved on-screen during capture, hidden behind overlay */}
-      <div ref={exportRef} aria-hidden="true" style={{ position: "fixed", top: 0, left: "-9999px", width: 1920, pointerEvents: "none", fontFamily: "'Segoe UI', Arial, sans-serif", zIndex: 1 }}>
+      <div ref={exportRef} aria-hidden="true" style={{ position: "fixed", top: 0, left: "-9999px", width: 10000, pointerEvents: "none", fontFamily: "'Segoe UI', Arial, sans-serif", zIndex: 1 }}>
         <ExportLayout lessons={lessons} students={students} marks={marks} batchName={batchName} maxMissed={maxMissed} maxExcused={maxExcused} noteText={noteText} />
       </div>
 
