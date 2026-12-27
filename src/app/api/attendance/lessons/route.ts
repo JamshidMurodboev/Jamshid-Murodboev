@@ -33,22 +33,23 @@ export async function POST(req: Request) {
     const nextNumber = existing.length + 1;
     const nextOrder = existing.length > 0 ? existing[existing.length - 1].order + 1 : 0;
 
-    const lesson = await db.lesson.create({
-      data: {
-        batchId,
-        number: nextNumber,
-        title: title ?? null,
-        order: nextOrder,
-        hasAttendance: hasAttendance !== false,
-        assignmentCount: typeof assignmentCount === "number" ? Math.max(0, Math.min(3, assignmentCount)) : 1,
-        dueDate: dueDate ? new Date(dueDate) : null,
-        dueDate2: dueDate2 ? new Date(dueDate2) : null,
-        dueDate3: dueDate3 ? new Date(dueDate3) : null,
-        assignmentTitle: assignmentTitle ?? null,
-        assignmentTitle2: assignmentTitle2 ?? null,
-        assignmentTitle3: assignmentTitle3 ?? null,
-      },
-    });
+    const baseData = {
+      batchId,
+      number: nextNumber,
+      title: title ?? null,
+      order: nextOrder,
+      hasAttendance: hasAttendance !== false,
+      assignmentCount: typeof assignmentCount === "number" ? Math.max(0, Math.min(3, assignmentCount)) : 1,
+      dueDate: dueDate ? new Date(dueDate) : null,
+      dueDate2: dueDate2 ? new Date(dueDate2) : null,
+      dueDate3: dueDate3 ? new Date(dueDate3) : null,
+    };
+    let lesson;
+    try {
+      lesson = await db.lesson.create({ data: { ...baseData, assignmentTitle: assignmentTitle ?? null, assignmentTitle2: assignmentTitle2 ?? null, assignmentTitle3: assignmentTitle3 ?? null } });
+    } catch {
+      lesson = await db.lesson.create({ data: baseData });
+    }
     return NextResponse.json(lesson, { status: 201 });
   } catch (err) {
     console.error("[lessons POST]", err);

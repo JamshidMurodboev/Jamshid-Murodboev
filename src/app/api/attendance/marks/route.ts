@@ -51,7 +51,12 @@ export async function PUT(req: Request) {
       db.lesson.findUnique({
         where: { id: lessonId },
         select: { number: true, title: true, dueDate: true, dueDate2: true, dueDate3: true, assignmentCount: true, assignmentTitle: true, assignmentTitle2: true, assignmentTitle3: true },
-      }),
+      }).catch(() =>
+        db.lesson.findUnique({
+          where: { id: lessonId },
+          select: { number: true, title: true, dueDate: true, dueDate2: true, dueDate3: true, assignmentCount: true },
+        }).then((l) => l ? { ...l, assignmentTitle: null, assignmentTitle2: null, assignmentTitle3: null } : null)
+      ),
       db.student.findUnique({
         where: { id: studentId },
         select: { fullName: true, telegramChatId: true },
