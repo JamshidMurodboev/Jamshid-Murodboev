@@ -48,7 +48,13 @@ async function fetchStudents(filter: string) {
       },
       marks: {
         include: {
-          lesson: { select: { number: true, title: true, dueDate: true, assignmentCount: true } },
+          lesson: {
+            select: {
+              number: true, title: true, assignmentCount: true,
+              dueDate: true, dueDate2: true, dueDate3: true,
+              assignmentTitle: true, assignmentTitle2: true, assignmentTitle3: true,
+            },
+          },
         },
       },
     },
@@ -139,43 +145,49 @@ export async function POST(req: Request) {
       const startOfToday = new Date(now);
       startOfToday.setUTCHours(0, 0, 0, 0);
 
-      const fLbl = (f: string) => f === "assignment" ? "Topshiriq" : f === "assignment2" ? "Topshiriq 2" : "Topshiriq 3";
+      const FIELDS = ["assignment", "assignment2", "assignment3"] as const;
+      type LessonMeta = typeof s.marks[0]["lesson"];
+      const taskLabel = (idx: number, count: number) =>
+        count === 1 ? "Topshiriq" : `Topshiriq ${idx + 1}`;
+      const taskTitle = (idx: number, l: LessonMeta) =>
+        [l.assignmentTitle, l.assignmentTitle2, l.assignmentTitle3][idx] ?? null;
+      const taskDue = (idx: number, l: LessonMeta) =>
+        [l.dueDate, l.dueDate2, l.dueDate3][idx] ?? null;
+      const daysStr = (due: Date) => {
+        const dueMidnight = new Date(due);
+        dueMidnight.setUTCHours(0, 0, 0, 0);
+        const d = Math.round((dueMidnight.getTime() - startOfToday.getTime()) / 86_400_000);
+        return d < 0 ? `${Math.abs(d)} kun o'tdi` : d === 0 ? "bugun!" : d === 1 ? "ertaga" : `${d} kun qoldi`;
+      };
 
-      // Collect all pending tasks (not graded yet, has a deadline)
+      // Collect all pending tasks (not graded yet) and missed tasks — one line per task
       const pendingTaskLines: string[] = [];
-      // Collect all missed tasks
       const missedTaskLines: string[] = [];
 
       for (const mark of s.marks) {
         const l = mark.lesson;
         if (!l.assignmentCount || l.assignmentCount === 0) continue;
-        const fields = ["assignment", "assignment2", "assignment3"].slice(0, l.assignmentCount);
         const lName = l.title ?? `Dars ${l.number}`;
+        const count = l.assignmentCount;
 
-        // Missed: marked as "missed"
-        const missedFields = fields.filter((f) => (mark as Record<string, unknown>)[f] === "missed");
-        if (missedFields.length > 0) {
-          missedTaskLines.push(`  — ${lName} — ${missedFields.map(fLbl).join(", ")}`);
+        for (let i = 0; i < count; i++) {
+          const field = FIELDS[i];
+          const val = (mark as Record<string, unknown>)[field];
+          const label = taskLabel(i, count);
+          const title = taskTitle(i, l);
+          const labelWithTitle = title ? `${label}: ${title}` : label;
+
+          if (val === "missed") {
+            missedTaskLines.push(`  — ${lName} — ${labelWithTitle}`);
+            continue;
+          }
+          if (val !== null && val !== undefined) continue; // done/excused
+
+          // Pending — needs a deadline
+          const due = taskDue(i, l);
+          if (!due) continue;
+          pendingTaskLines.push(`  — ${lName} — ${labelWithTitle} - muddati: ${formatDate(due)} (${daysStr(due)})`);
         }
-
-        // Pending: null/undefined (not yet graded) and has a deadline
-        if (!l.dueDate) continue;
-        const pendingFields = fields.filter((f) => {
-          const v = (mark as Record<string, unknown>)[f];
-          return v === null || v === undefined;
-        });
-        if (pendingFields.length === 0) continue;
-
-        const dueMidnight = new Date(l.dueDate);
-        dueMidnight.setUTCHours(0, 0, 0, 0);
-        const daysUntil = Math.round((dueMidnight.getTime() - startOfToday.getTime()) / 86_400_000);
-        const dateStr = formatDate(l.dueDate);
-        const daysStr =
-          daysUntil < 0 ? `${Math.abs(daysUntil)} kun o'tdi` :
-          daysUntil === 0 ? "bugun!" :
-          daysUntil === 1 ? "ertaga" :
-          `${daysUntil} kun qoldi`;
-        pendingTaskLines.push(`  — ${lName} — muddati: ${dateStr} (${daysStr})`);
       }
 
       const msgs: string[] = [];
