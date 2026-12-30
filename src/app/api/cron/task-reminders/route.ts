@@ -4,18 +4,10 @@ import { sendTelegramMessage, STATUS_BUTTON_KEYBOARD } from "@/lib/telegram";
 import { formatDate } from "@/lib/utils";
 import { requireAdmin } from "@/lib/auth";
 
-const DEFAULT_TASK_TODAY =
-  "🚨 <b>Bugun muddati!</b>\n\n📚 <b>{{lesson}}</b> uchun vazifa bugun topshirilishi kerak.\n\n📩 Iltimos, vazifangizni {{teacher}} ga yuboring!";
-const DEFAULT_TASK_TOMORROW =
-  "⚠️ <b>Ertaga muddat!</b>\n\n📚 <b>{{lesson}}</b> uchun vazifa muddate: <b>{{date}}</b>\n\n📩 Iltimos, vazifangizni {{teacher}} ga yuboring!";
-const DEFAULT_TASK_DAYS =
-  "📌 <b>Eslatma</b>\n\n📚 <b>{{lesson}}</b> uchun vazifa muddate: <b>{{date}}</b> ({{days}} kun qoldi)\n\n📩 Iltimos, vazifangizni {{teacher}} ga yuboring!";
-
-function fill(template: string, vars: Record<string, string>): string {
-  return template.replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] ?? `{{${k}}}`);
-}
-
 const STATUS_NOTE = '\n\n🔄 Yangilangan holatni ko\'rish uchun "Mening Holatim" tugmasini bosing.';
+
+const fLbl = (f: string) =>
+  f === "assignment" ? "Topshiriq" : f === "assignment2" ? "Topshiriq 2" : "Topshiriq 3";
 
 async function runTaskReminders() {
   const settingsRows = await db.appSetting.findMany();
@@ -30,20 +22,31 @@ async function runTaskReminders() {
 
   const startOfToday = new Date(now);
   startOfToday.setUTCHours(0, 0, 0, 0);
-
   const maxOffset = Math.max(...taskDays, 0);
   const targetEnd = new Date(startOfToday);
   targetEnd.setDate(targetEnd.getDate() + maxOffset + 1);
 
-  const lessons = await db.lesson.findMany({
+  // Find all students who have at least one lesson with a deadline in the reminder window
+  const students = await db.student.findMany({
     where: {
-      dueDate: { gte: startOfToday, lt: targetEnd },
-      assignmentCount: { gt: 0 },
+      archived: false,
+      telegramChatId: { not: null },
+      marks: {
+        some: {
+          lesson: {
+            dueDate: { gte: startOfToday, lt: targetEnd },
+            assignmentCount: { gt: 0 },
+          },
+        },
+      },
     },
-    include: {
+    select: {
+      id: true,
+      fullName: true,
+      telegramChatId: true,
       marks: {
         include: {
-          student: { select: { id: true, fullName: true, telegramChatId: true } },
+          lesson: { select: { number: true, title: true, dueDate: true, assignmentCount: true } },
         },
       },
     },
@@ -52,41 +55,66 @@ async function runTaskReminders() {
   let sent = 0;
   let skipped = 0;
 
-  for (const lesson of lessons) {
-    const dueDate = lesson.dueDate!;
-    const dueMidnight = new Date(dueDate);
-    dueMidnight.setUTCHours(0, 0, 0, 0);
+  for (const student of students) {
+    if (!student.telegramChatId) { skipped++; continue; }
 
-    const daysUntil = Math.round((dueMidnight.getTime() - startOfToday.getTime()) / 86_400_000);
-    if (!taskDays.includes(daysUntil)) { skipped++; continue; }
+    const pendingTaskLines: string[] = [];
+    const missedTaskLines: string[] = [];
+    let hasReminderWindowTask = false;
 
-    const lessonName = lesson.title ?? `Dars ${lesson.number}`;
-    const fields = ["assignment", "assignment2", "assignment3"].slice(0, lesson.assignmentCount) as (keyof typeof lesson.marks[0])[];
+    for (const mark of student.marks) {
+      const l = mark.lesson;
+      if (!l.assignmentCount || l.assignmentCount === 0) continue;
+      const fields = ["assignment", "assignment2", "assignment3"].slice(0, l.assignmentCount);
+      const lName = l.title ?? `Dars ${l.number}`;
 
-    for (const mark of lesson.marks) {
-      if (!mark.student.telegramChatId) { skipped++; continue; }
-
-      const allSubmitted = fields.every((f) => {
-        const val = mark[f as keyof typeof mark];
-        return val !== null && val !== undefined;
-      });
-      if (allSubmitted) { skipped++; continue; }
-
-      let text = "";
-      if (daysUntil === 0) {
-        text = fill(settings.task_today_template ?? DEFAULT_TASK_TODAY, { lesson: lessonName, teacher });
-      } else if (daysUntil === 1) {
-        text = fill(settings.task_tomorrow_template ?? DEFAULT_TASK_TOMORROW, { lesson: lessonName, date: formatDate(dueDate), teacher });
-      } else {
-        text = fill(settings.task_days_template ?? DEFAULT_TASK_DAYS, { lesson: lessonName, date: formatDate(dueDate), days: String(daysUntil), teacher });
+      // Missed tasks
+      const missedFields = fields.filter((f) => (mark as Record<string, unknown>)[f] === "missed");
+      if (missedFields.length > 0) {
+        missedTaskLines.push(`  — ${lName} — ${missedFields.map(fLbl).join(", ")}`);
       }
 
-      await sendTelegramMessage(mark.student.telegramChatId, text + STATUS_NOTE, STATUS_BUTTON_KEYBOARD);
-      sent++;
+      // Pending tasks (not graded, has a deadline)
+      if (!l.dueDate) continue;
+      const pendingFields = fields.filter((f) => {
+        const v = (mark as Record<string, unknown>)[f];
+        return v === null || v === undefined;
+      });
+      if (pendingFields.length === 0) continue;
+
+      const dueMidnight = new Date(l.dueDate);
+      dueMidnight.setUTCHours(0, 0, 0, 0);
+      const daysUntil = Math.round((dueMidnight.getTime() - startOfToday.getTime()) / 86_400_000);
+      const dateStr = formatDate(l.dueDate);
+      const daysStr =
+        daysUntil < 0 ? `${Math.abs(daysUntil)} kun o'tdi` :
+        daysUntil === 0 ? "bugun!" :
+        daysUntil === 1 ? "ertaga" :
+        `${daysUntil} kun qoldi`;
+      pendingTaskLines.push(`  — ${lName} — muddati: ${dateStr} (${daysStr})`);
+
+      if (taskDays.includes(daysUntil)) hasReminderWindowTask = true;
     }
+
+    // Only send if at least one task falls within the configured reminder window
+    if (!hasReminderWindowTask) { skipped++; continue; }
+    if (pendingTaskLines.length === 0 && missedTaskLines.length === 0) { skipped++; continue; }
+
+    let text = "📌 <b>Vazifalar eslatmasi</b>";
+    if (pendingTaskLines.length > 0) {
+      text += `\n\n📚 <b>Bajarilishi kerak bo'lgan vazifalar:</b>\n${pendingTaskLines.join("\n")}`;
+    }
+    if (missedTaskLines.length > 0) {
+      const overflow = missedTaskLines.length > 8 ? `\n  ... va yana ${missedTaskLines.length - 8} ta` : "";
+      text += `\n\n📋 <b>Qoldirilgan topshiriqlar: ${missedTaskLines.length} ta</b>\n${missedTaskLines.slice(0, 8).join("\n")}${overflow}`;
+    }
+    text += `\n\n📩 Iltimos, vazifangizni ${teacher} ga yuboring!`;
+
+    await sendTelegramMessage(student.telegramChatId, text + STATUS_NOTE, STATUS_BUTTON_KEYBOARD);
+    sent++;
   }
 
-  return { sent, skipped, lessonsChecked: lessons.length };
+  return { sent, skipped };
 }
 
 export async function GET(req: Request) {

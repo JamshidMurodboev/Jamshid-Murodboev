@@ -13,9 +13,9 @@ const STATUS_NOTE = '\n\n🔄 Yangilangan holatni ko\'rish uchun "Mening Holatim
 const DEFAULT_TASK_TODAY =
   "🚨 <b>Bugun muddati!</b>\n\n📚 <b>{{lesson}}</b> uchun vazifa bugun topshirilishi kerak.\n\n📩 Iltimos, vazifangizni {{teacher}} ga yuboring!";
 const DEFAULT_TASK_TOMORROW =
-  "⚠️ <b>Ertaga muddat!</b>\n\n📚 <b>{{lesson}}</b> uchun vazifa muddate: <b>{{date}}</b>\n\n📩 Iltimos, vazifangizni {{teacher}} ga yuboring!";
+  "⚠️ <b>Ertaga muddat!</b>\n\n📚 <b>{{lesson}}</b> uchun vazifa muddati: <b>{{date}}</b>\n\n📩 Iltimos, vazifangizni {{teacher}} ga yuboring!";
 const DEFAULT_TASK_DAYS =
-  "📌 <b>Eslatma</b>\n\n📚 <b>{{lesson}}</b> uchun vazifa muddate: <b>{{date}}</b> ({{days}} kun qoldi)\n\n📩 Iltimos, vazifangizni {{teacher}} ga yuboring!";
+  "📌 <b>Eslatma</b>\n\n📚 <b>{{lesson}}</b> uchun vazifa muddati: <b>{{date}}</b> ({{days}} kun qoldi)\n\n📩 Iltimos, vazifangizni {{teacher}} ga yuboring!";
 
 async function fetchStudents(filter: string) {
   const where = { archived: false } as Record<string, unknown>;
@@ -136,58 +136,60 @@ export async function POST(req: Request) {
 
       rows.push({ id: s.id, fullName: s.fullName, chatId: s.telegramChatId, messages: [msg], skipReason: null });
     } else if (body.type === "task") {
-      const taskDays = (settings.task_reminder_days ?? "0,1,3")
-        .split(",").map((x) => parseInt(x.trim(), 10)).filter((n) => !isNaN(n));
       const startOfToday = new Date(now);
       startOfToday.setUTCHours(0, 0, 0, 0);
-      const maxOffset = Math.max(...taskDays, 0);
-      const targetEnd = new Date(startOfToday);
-      targetEnd.setDate(targetEnd.getDate() + maxOffset + 1);
 
+      const fLbl = (f: string) => f === "assignment" ? "Topshiriq" : f === "assignment2" ? "Topshiriq 2" : "Topshiriq 3";
+
+      // Collect all pending tasks (not graded yet, has a deadline)
+      const pendingTaskLines: string[] = [];
+      // Collect all missed tasks
       const missedTaskLines: string[] = [];
-      {
-        const fLbl = (f: string) => f === "assignment" ? "Topshiriq" : f === "assignment2" ? "Topshiriq 2" : "Topshiriq 3";
-        for (const m of s.marks) {
-          const ml = m.lesson;
-          if (!ml.assignmentCount || ml.assignmentCount === 0) continue;
-          const mFields = ["assignment", "assignment2", "assignment3"].slice(0, ml.assignmentCount);
-          const mMissed = mFields.filter((f) => (m as Record<string, unknown>)[f] === "missed");
-          if (mMissed.length === 0) continue;
-          const mName = ml.title ?? `Dars ${ml.number}`;
-          missedTaskLines.push(`  — ${mName} — ${mMissed.map(fLbl).join(", ")}`);
-        }
-      }
-      const missedSection = missedTaskLines.length > 0
-        ? `\n\n📋 <b>Qoldirilgan topshiriqlar: ${missedTaskLines.length} ta</b>\n${missedTaskLines.slice(0, 8).join("\n")}${missedTaskLines.length > 8 ? `\n  ... va yana ${missedTaskLines.length - 8} ta` : ""}`
-        : "";
 
-      const msgs: string[] = [];
       for (const mark of s.marks) {
         const l = mark.lesson;
-        if (!l.dueDate || !l.assignmentCount || l.assignmentCount === 0) continue;
-        const dueDate = l.dueDate;
-        if (dueDate < startOfToday || dueDate >= targetEnd) continue;
-        const dueMidnight = new Date(dueDate);
+        if (!l.assignmentCount || l.assignmentCount === 0) continue;
+        const fields = ["assignment", "assignment2", "assignment3"].slice(0, l.assignmentCount);
+        const lName = l.title ?? `Dars ${l.number}`;
+
+        // Missed: marked as "missed"
+        const missedFields = fields.filter((f) => (mark as Record<string, unknown>)[f] === "missed");
+        if (missedFields.length > 0) {
+          missedTaskLines.push(`  — ${lName} — ${missedFields.map(fLbl).join(", ")}`);
+        }
+
+        // Pending: null/undefined (not yet graded) and has a deadline
+        if (!l.dueDate) continue;
+        const pendingFields = fields.filter((f) => {
+          const v = (mark as Record<string, unknown>)[f];
+          return v === null || v === undefined;
+        });
+        if (pendingFields.length === 0) continue;
+
+        const dueMidnight = new Date(l.dueDate);
         dueMidnight.setUTCHours(0, 0, 0, 0);
         const daysUntil = Math.round((dueMidnight.getTime() - startOfToday.getTime()) / 86_400_000);
-        if (!taskDays.includes(daysUntil)) continue;
+        const dateStr = formatDate(l.dueDate);
+        const daysStr =
+          daysUntil < 0 ? `${Math.abs(daysUntil)} kun o'tdi` :
+          daysUntil === 0 ? "bugun!" :
+          daysUntil === 1 ? "ertaga" :
+          `${daysUntil} kun qoldi`;
+        pendingTaskLines.push(`  — ${lName} — muddati: ${dateStr} (${daysStr})`);
+      }
 
-        const fields = ["assignment", "assignment2", "assignment3"].slice(0, l.assignmentCount);
-        const allDone = fields.every((f) => {
-          const v = (mark as Record<string, unknown>)[f];
-          return v !== null && v !== undefined;
-        });
-        if (allDone) continue;
-
-        const lessonName = l.title ?? `Dars ${l.number}`;
-        let text = "";
-        if (daysUntil === 0)
-          text = fill(settings.task_today_template ?? DEFAULT_TASK_TODAY, { lesson: lessonName, teacher });
-        else if (daysUntil === 1)
-          text = fill(settings.task_tomorrow_template ?? DEFAULT_TASK_TOMORROW, { lesson: lessonName, date: formatDate(dueDate), teacher });
-        else
-          text = fill(settings.task_days_template ?? DEFAULT_TASK_DAYS, { lesson: lessonName, date: formatDate(dueDate), days: String(daysUntil), teacher });
-        msgs.push(text + missedSection + STATUS_NOTE);
+      const msgs: string[] = [];
+      if (pendingTaskLines.length > 0 || missedTaskLines.length > 0) {
+        let text = "📌 <b>Vazifalar eslatmasi</b>";
+        if (pendingTaskLines.length > 0) {
+          text += `\n\n📚 <b>Bajarilishi kerak bo'lgan vazifalar:</b>\n${pendingTaskLines.join("\n")}`;
+        }
+        if (missedTaskLines.length > 0) {
+          const overflow = missedTaskLines.length > 8 ? `\n  ... va yana ${missedTaskLines.length - 8} ta` : "";
+          text += `\n\n📋 <b>Qoldirilgan topshiriqlar: ${missedTaskLines.length} ta</b>\n${missedTaskLines.slice(0, 8).join("\n")}${overflow}`;
+        }
+        text += `\n\n📩 Iltimos, vazifangizni ${teacher} ga yuboring!`;
+        msgs.push(text + STATUS_NOTE);
       }
 
       const skipReason = msgs.length === 0 ? "Topshiriq eslatmasi yo'q" : null;
