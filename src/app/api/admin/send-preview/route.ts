@@ -144,6 +144,23 @@ export async function POST(req: Request) {
       const targetEnd = new Date(startOfToday);
       targetEnd.setDate(targetEnd.getDate() + maxOffset + 1);
 
+      const missedTaskLines: string[] = [];
+      {
+        const fLbl = (f: string) => f === "assignment" ? "Topshiriq" : f === "assignment2" ? "Topshiriq 2" : "Topshiriq 3";
+        for (const m of s.marks) {
+          const ml = m.lesson;
+          if (!ml.assignmentCount || ml.assignmentCount === 0) continue;
+          const mFields = ["assignment", "assignment2", "assignment3"].slice(0, ml.assignmentCount);
+          const mMissed = mFields.filter((f) => (m as Record<string, unknown>)[f] === "missed");
+          if (mMissed.length === 0) continue;
+          const mName = ml.title ?? `Dars ${ml.number}`;
+          missedTaskLines.push(`  — ${mName} — ${mMissed.map(fLbl).join(", ")}`);
+        }
+      }
+      const missedSection = missedTaskLines.length > 0
+        ? `\n\n📋 <b>Qoldirilgan topshiriqlar: ${missedTaskLines.length} ta</b>\n${missedTaskLines.slice(0, 8).join("\n")}${missedTaskLines.length > 8 ? `\n  ... va yana ${missedTaskLines.length - 8} ta` : ""}`
+        : "";
+
       const msgs: string[] = [];
       for (const mark of s.marks) {
         const l = mark.lesson;
@@ -170,7 +187,7 @@ export async function POST(req: Request) {
           text = fill(settings.task_tomorrow_template ?? DEFAULT_TASK_TOMORROW, { lesson: lessonName, date: formatDate(dueDate), teacher });
         else
           text = fill(settings.task_days_template ?? DEFAULT_TASK_DAYS, { lesson: lessonName, date: formatDate(dueDate), days: String(daysUntil), teacher });
-        msgs.push(text + STATUS_NOTE);
+        msgs.push(text + missedSection + STATUS_NOTE);
       }
 
       const skipReason = msgs.length === 0 ? "Topshiriq eslatmasi yo'q" : null;

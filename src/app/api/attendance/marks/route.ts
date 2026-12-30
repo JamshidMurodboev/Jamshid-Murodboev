@@ -107,7 +107,7 @@ export async function PUT(req: Request) {
         return `🔔 <b>Baholash yangilandi</b>\n\n📅 <b>Davomat</b> — ${lessonName}\n${statusLine}\n\n🔄 To'liq holatni ko'rish uchun "Mening Holatim" tugmasini bosing.`;
       };
 
-      const makeTaskMsg = (taskNum: number | null, val: MarkVal, due: Date | null | undefined, taskTitle: string | null | undefined) => {
+      const makeTaskMsg = (taskNum: number | null, val: MarkVal, due: Date | null | undefined, taskTitle: string | null | undefined, missedSection: string = "") => {
         const dueStr = fmtDate(due);
         const header = taskNum ? `📌 <b>${taskNum}-topshiriq</b> — ${lessonName}` : `📌 <b>Topshiriq</b> — ${lessonName}`;
         const deadlineLine = dueStr ? `Muddat: ${dueStr}` : null;
@@ -118,14 +118,37 @@ export async function PUT(req: Request) {
           : val === "excused" ? `⚠️ Sizning ${taskNum ? `${taskNum}-` : ""}topshirig'ingiz${titlePart} Uzurli deb belgilandi.`
           : `— Topshiriq belgisi tozalandi.`;
         const lines = [header, deadlineLine, statusLine].filter(Boolean).join("\n");
-        return `🔔 <b>Baholash yangilandi</b>\n\n${lines}\n\n🔄 To'liq holatni ko'rish uchun "Mening Holatim" tugmasini bosing.`;
+        return `🔔 <b>Baholash yangilandi</b>\n\n${lines}${missedSection}\n\n🔄 To'liq holatni ko'rish uchun "Mening Holatim" tugmasini bosing.`;
       };
+
+      let missedSection = "";
+      if (assignment1Changed || assignment2Changed || assignment3Changed) {
+        const allMarks = await db.mark.findMany({
+          where: { studentId },
+          include: { lesson: { select: { number: true, title: true, assignmentCount: true } } },
+        });
+        const missedLines: string[] = [];
+        const fLabel = (f: string) => f === "assignment" ? "Topshiriq" : f === "assignment2" ? "Topshiriq 2" : "Topshiriq 3";
+        for (const m of allMarks) {
+          const ml = m.lesson;
+          if (!ml.assignmentCount || ml.assignmentCount === 0) continue;
+          const fields = ["assignment", "assignment2", "assignment3"].slice(0, ml.assignmentCount);
+          const missed = fields.filter((f) => (m as Record<string, unknown>)[f] === "missed");
+          if (missed.length === 0) continue;
+          const lName = ml.title ?? `Dars ${ml.number}`;
+          missedLines.push(`  — ${lName} — ${missed.map(fLabel).join(", ")}`);
+        }
+        if (missedLines.length > 0) {
+          const overflow = missedLines.length > 8 ? `\n  ... va yana ${missedLines.length - 8} ta` : "";
+          missedSection = `\n\n📋 <b>Qoldirilgan topshiriqlar jami: ${missedLines.length} ta</b>\n${missedLines.slice(0, 8).join("\n")}${overflow}`;
+        }
+      }
 
       const msgs: string[] = [];
       if (attendanceChanged) msgs.push(makeAttendanceMsg(attendance ?? null));
-      if (assignment1Changed) msgs.push(makeTaskMsg(isMultiTask ? 1 : null, assignment ?? null, lesson.dueDate, lesson.assignmentTitle));
-      if (assignment2Changed) msgs.push(makeTaskMsg(2, assignment2 ?? null, lesson.dueDate2, lesson.assignmentTitle2));
-      if (assignment3Changed) msgs.push(makeTaskMsg(3, assignment3 ?? null, lesson.dueDate3, lesson.assignmentTitle3));
+      if (assignment1Changed) msgs.push(makeTaskMsg(isMultiTask ? 1 : null, assignment ?? null, lesson.dueDate, lesson.assignmentTitle, missedSection));
+      if (assignment2Changed) msgs.push(makeTaskMsg(2, assignment2 ?? null, lesson.dueDate2, lesson.assignmentTitle2, missedSection));
+      if (assignment3Changed) msgs.push(makeTaskMsg(3, assignment3 ?? null, lesson.dueDate3, lesson.assignmentTitle3, missedSection));
 
       for (const msg of msgs) {
         sendTelegramMessage(student.telegramChatId, msg).catch(() => {});
