@@ -10,7 +10,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
       where: { id },
       include: {
         scholarships: { include: { scholarship: true } },
-        packages: true,
+        packages: { include: { discountTypes: { orderBy: { name: "asc" } } } },
         students: {
           where: { archived: false },
           include: {
@@ -52,7 +52,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
           },
         }),
       },
-      include: { scholarships: { include: { scholarship: true } }, packages: true },
+      include: { scholarships: { include: { scholarship: true } }, packages: { include: { discountTypes: { orderBy: { name: "asc" } } } } },
     });
     return NextResponse.json(batch);
   } catch (err) {

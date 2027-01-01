@@ -19,15 +19,21 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Trash2, ChevronLeft, Pencil } from "lucide-react";
+import { Plus, Trash2, ChevronLeft, Pencil, Tag } from "lucide-react";
 import { formatDate, formatCurrency } from "@/lib/utils";
 import { AttendanceTable } from "@/components/attendance/attendance-table";
 import { useLanguage } from "@/context/lang-context";
 
+interface DiscountType {
+  id: string; name: string; description?: string;
+  discountValue: number; isPercentage: boolean;
+}
 interface PackageDetail extends Package { description?: string }
-
 interface Scholarship { id: string; name: string; shortCode: string }
-interface Package { id: string; name: string; listPrice: number; earlyBirdPrice?: number }
+interface Package {
+  id: string; name: string; listPrice: number; earlyBirdPrice?: number;
+  discountTypes: DiscountType[];
+}
 interface Student {
   id: string; fullName: string; phone?: string; package?: Package;
   progressStage?: { name: string };
@@ -54,6 +60,11 @@ export function BatchDetailClient({ batchId, isAdmin }: { batchId: string; isAdm
   const [editingPkg, setEditingPkg] = useState<PackageDetail | null>(null);
   const [pkgEditOpen, setPkgEditOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  // Discount state
+  const [discountPkgId, setDiscountPkgId] = useState<string | null>(null);
+  const [discountOpen, setDiscountOpen] = useState(false);
+  const [editingDiscount, setEditingDiscount] = useState<DiscountType | null>(null);
 
   useEffect(() => {
     Promise.all([
@@ -114,7 +125,7 @@ export function BatchDetailClient({ batchId, isAdmin }: { batchId: string; isAdm
       });
       if (!res.ok) throw new Error("Failed");
       const pkg = await res.json();
-      setBatch((prev) => prev ? { ...prev, packages: [...prev.packages, pkg] } : prev);
+      setBatch((prev) => prev ? { ...prev, packages: [...prev.packages, { ...pkg, discountTypes: [] }] } : prev);
       setPkgOpen(false);
       toast({ title: t.settings.addPackage });
     } catch {
@@ -162,6 +173,89 @@ export function BatchDetailClient({ batchId, isAdmin }: { batchId: string; isAdm
       setBatch((prev) => prev ? {
         ...prev,
         packages: prev.packages.filter((p) => p.id !== pkgId),
+      } : prev);
+      toast({ title: t.common.deleted });
+    } catch {
+      toast({ title: t.common.error, variant: "destructive" });
+    }
+  }
+
+  // Discount handlers
+  function openAddDiscount(pkgId: string) {
+    setDiscountPkgId(pkgId);
+    setEditingDiscount(null);
+    setDiscountOpen(true);
+  }
+  function openEditDiscount(pkgId: string, d: DiscountType) {
+    setDiscountPkgId(pkgId);
+    setEditingDiscount(d);
+    setDiscountOpen(true);
+  }
+
+  async function handleDiscountSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!discountPkgId) return;
+    setSaving(true);
+    const fd = new FormData(e.currentTarget);
+    const payload = {
+      name: fd.get("name") as string,
+      description: (fd.get("description") as string) || null,
+      discountValue: parseFloat(fd.get("discountValue") as string),
+      isPercentage: fd.get("isPercentage") === "true",
+      packageId: discountPkgId,
+    };
+    try {
+      let saved: DiscountType;
+      if (editingDiscount) {
+        const res = await fetch(`/api/discount-types/${editingDiscount.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) throw new Error();
+        saved = await res.json();
+        setBatch((prev) => prev ? {
+          ...prev,
+          packages: prev.packages.map((p) => p.id === discountPkgId ? {
+            ...p,
+            discountTypes: p.discountTypes.map((d) => d.id === saved.id ? saved : d),
+          } : p),
+        } : prev);
+      } else {
+        const res = await fetch("/api/discount-types", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) throw new Error();
+        saved = await res.json();
+        setBatch((prev) => prev ? {
+          ...prev,
+          packages: prev.packages.map((p) => p.id === discountPkgId ? {
+            ...p,
+            discountTypes: [...p.discountTypes, saved],
+          } : p),
+        } : prev);
+      }
+      setDiscountOpen(false);
+      toast({ title: t.common.saved ?? "Saved" });
+    } catch {
+      toast({ title: t.common.error, variant: "destructive" });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDeleteDiscount(pkgId: string, discountId: string) {
+    try {
+      const res = await fetch(`/api/discount-types/${discountId}`, { method: "DELETE" });
+      if (!res.ok) throw new Error();
+      setBatch((prev) => prev ? {
+        ...prev,
+        packages: prev.packages.map((p) => p.id === pkgId ? {
+          ...p,
+          discountTypes: p.discountTypes.filter((d) => d.id !== discountId),
+        } : p),
       } : prev);
       toast({ title: t.common.deleted });
     } catch {
@@ -250,40 +344,109 @@ export function BatchDetailClient({ batchId, isAdmin }: { batchId: string; isAdm
               {batch.packages.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{t.settings.noPackages}</p>
               ) : (
-                <div className="flex flex-wrap gap-3">
+                <div className="flex flex-wrap gap-4">
                   {batch.packages.map((p) => (
-                    <div key={p.id} className="rounded-md border p-3 text-sm relative group">
-                      <div className="absolute top-1.5 right-1.5 hidden group-hover:flex gap-1">
-                        <button
-                          type="button"
-                          className="rounded p-1 hover:bg-muted"
-                          onClick={() => { setEditingPkg(p); setPkgEditOpen(true); }}
-                        >
-                          <Pencil className="h-3 w-3" />
-                        </button>
-                        <AlertDialog>
-                          <AlertDialogTrigger asChild>
-                            <button type="button" className="rounded p-1 hover:bg-destructive/10 text-destructive">
-                              <Trash2 className="h-3 w-3" />
-                            </button>
-                          </AlertDialogTrigger>
-                          <AlertDialogContent>
-                            <AlertDialogHeader>
-                              <AlertDialogTitle>{t.settings.deletePackage}</AlertDialogTitle>
-                              <AlertDialogDescription>Delete &quot;{p.name}&quot;?</AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <AlertDialogFooter>
-                              <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
-                              <AlertDialogAction onClick={() => handleDeletePackage(p.id)} className="bg-destructive text-destructive-foreground">{t.common.delete}</AlertDialogAction>
-                            </AlertDialogFooter>
-                          </AlertDialogContent>
-                        </AlertDialog>
+                    <div key={p.id} className="rounded-md border p-4 text-sm relative group min-w-[220px] flex-1 space-y-3">
+                      {/* Package header with edit/delete */}
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="font-semibold">{p.name}</p>
+                          <p className="text-muted-foreground">{formatCurrency(p.listPrice)}</p>
+                          {p.earlyBirdPrice && (
+                            <p className="text-xs text-green-600">EB: {formatCurrency(p.earlyBirdPrice)}</p>
+                          )}
+                        </div>
+                        <div className="flex gap-1 shrink-0">
+                          <button
+                            type="button"
+                            className="rounded p-1 hover:bg-muted"
+                            onClick={() => { setEditingPkg(p); setPkgEditOpen(true); }}
+                          >
+                            <Pencil className="h-3 w-3" />
+                          </button>
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                              <button type="button" className="rounded p-1 hover:bg-destructive/10 text-destructive">
+                                <Trash2 className="h-3 w-3" />
+                              </button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                              <AlertDialogHeader>
+                                <AlertDialogTitle>{t.settings.deletePackage}</AlertDialogTitle>
+                                <AlertDialogDescription>Delete &quot;{p.name}&quot;?</AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
+                                <AlertDialogAction onClick={() => handleDeletePackage(p.id)} className="bg-destructive text-destructive-foreground">{t.common.delete}</AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
+                        </div>
                       </div>
-                      <p className="font-medium pr-12">{p.name}</p>
-                      <p className="text-muted-foreground">{formatCurrency(p.listPrice)}</p>
-                      {p.earlyBirdPrice && (
-                        <p className="text-xs text-green-600">EB: {formatCurrency(p.earlyBirdPrice)}</p>
-                      )}
+
+                      {/* Discounts sub-section */}
+                      <div className="border-t pt-3">
+                        <div className="flex items-center justify-between mb-2">
+                          <p className="text-xs font-medium text-muted-foreground flex items-center gap-1">
+                            <Tag className="h-3 w-3" /> {t.settings.discountTypes}
+                          </p>
+                          <button
+                            type="button"
+                            className="text-xs flex items-center gap-0.5 hover:text-primary"
+                            onClick={() => openAddDiscount(p.id)}
+                          >
+                            <Plus className="h-3 w-3" /> {t.common.add}
+                          </button>
+                        </div>
+                        {p.discountTypes.length === 0 ? (
+                          <p className="text-xs text-muted-foreground italic">—</p>
+                        ) : (
+                          <div className="space-y-1">
+                            {p.discountTypes.map((d) => (
+                              <div key={d.id} className="flex items-center justify-between rounded bg-muted/50 px-2 py-1 group/d">
+                                <div className="min-w-0">
+                                  <p className="text-xs font-medium truncate">{d.name}</p>
+                                  <p className="text-xs text-muted-foreground">
+                                    {d.isPercentage ? `${d.discountValue}%` : formatCurrency(d.discountValue)}
+                                    {d.description && ` — ${d.description}`}
+                                  </p>
+                                </div>
+                                <div className="flex gap-0.5 shrink-0 opacity-0 group-hover/d:opacity-100">
+                                  <button
+                                    type="button"
+                                    className="rounded p-0.5 hover:bg-muted"
+                                    onClick={() => openEditDiscount(p.id, d)}
+                                  >
+                                    <Pencil className="h-3 w-3" />
+                                  </button>
+                                  <AlertDialog>
+                                    <AlertDialogTrigger asChild>
+                                      <button type="button" className="rounded p-0.5 hover:bg-destructive/10 text-destructive">
+                                        <Trash2 className="h-3 w-3" />
+                                      </button>
+                                    </AlertDialogTrigger>
+                                    <AlertDialogContent>
+                                      <AlertDialogHeader>
+                                        <AlertDialogTitle>{t.common.delete}</AlertDialogTitle>
+                                        <AlertDialogDescription>Delete discount &quot;{d.name}&quot;?</AlertDialogDescription>
+                                      </AlertDialogHeader>
+                                      <AlertDialogFooter>
+                                        <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
+                                        <AlertDialogAction
+                                          onClick={() => handleDeleteDiscount(p.id, d.id)}
+                                          className="bg-destructive text-destructive-foreground"
+                                        >
+                                          {t.common.delete}
+                                        </AlertDialogAction>
+                                      </AlertDialogFooter>
+                                    </AlertDialogContent>
+                                  </AlertDialog>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -457,6 +620,7 @@ export function BatchDetailClient({ batchId, isAdmin }: { batchId: string; isAdm
         </DialogContent>
       </Dialog>
 
+      {/* Add Package Dialog */}
       <Dialog open={pkgOpen} onOpenChange={setPkgOpen}>
         <DialogContent>
           <DialogHeader><DialogTitle>{t.settings.addPackage}</DialogTitle></DialogHeader>
@@ -482,6 +646,46 @@ export function BatchDetailClient({ batchId, isAdmin }: { batchId: string; isAdm
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setPkgOpen(false)}>{t.common.cancel}</Button>
               <Button type="submit" disabled={saving}>{saving ? t.common.loading : t.settings.addPackage}</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Add / Edit Discount Dialog */}
+      <Dialog open={discountOpen} onOpenChange={(o) => { setDiscountOpen(o); if (!o) setEditingDiscount(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{editingDiscount ? t.settings.discountTypes : t.settings.addDiscount ?? "Add Discount"}</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleDiscountSubmit} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="d-name">{t.common.name}</Label>
+              <Input id="d-name" name="name" defaultValue={editingDiscount?.name ?? ""} required />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="d-desc">{t.payments.description}</Label>
+              <Input id="d-desc" name="description" defaultValue={editingDiscount?.description ?? ""} />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="d-value">
+                  {editingDiscount?.isPercentage ?? true ? "%" : formatCurrency(0).replace("0", "")} Value
+                </Label>
+                <Input id="d-value" name="discountValue" type="number" min={0} step="0.01"
+                  defaultValue={editingDiscount?.discountValue ?? ""} required />
+              </div>
+              <div className="space-y-2">
+                <Label>{t.settings.discountTypes}</Label>
+                <select name="isPercentage" defaultValue={String(editingDiscount?.isPercentage ?? true)}
+                  className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm">
+                  <option value="true">% (foiz)</option>
+                  <option value="false">UZS (miqdor)</option>
+                </select>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setDiscountOpen(false)}>{t.common.cancel}</Button>
+              <Button type="submit" disabled={saving}>{saving ? t.common.loading : t.common.saveChanges}</Button>
             </DialogFooter>
           </form>
         </DialogContent>

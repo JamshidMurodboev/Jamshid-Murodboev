@@ -51,6 +51,8 @@ model DiscountType {
   isPercentage  Boolean   @default(true)
   active        Boolean   @default(true)
   createdAt     DateTime  @default(now())
+  packageId     String?
+  package       Package?  @relation(fields: [packageId], references: [id], onDelete: Cascade)
   students      Student[]
 }
 
@@ -87,16 +89,17 @@ model BatchScholarship {
 }
 
 model Package {
-  id             String    @id @default(cuid())
+  id             String         @id @default(cuid())
   batchId        String
-  batch          Batch     @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  batch          Batch          @relation(fields: [batchId], references: [id], onDelete: Cascade)
   name           String
   listPrice      Float
   earlyBirdPrice Float?
   description    String?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
   students       Student[]
+  discountTypes  DiscountType[]
 }
 
 model ProgressStage {
@@ -124,7 +127,7 @@ model Student {
   priceCurrency       String               @default("UZS")
   priceOriginalAmount Float?
   discountTypeId      String?
-  discountType        DiscountType?        @relation(fields: [discountTypeId], references: [id])
+  discountType        DiscountType?        @relation(fields: [discountTypeId], references: [id], onDelete: SetNull)
   discountAmount      Float?
   progressStageId     String?
   progressStage       ProgressStage?       @relation(fields: [progressStageId], references: [id])

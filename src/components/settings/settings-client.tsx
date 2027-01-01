@@ -20,7 +20,6 @@ import { ContentPlanSettings } from "@/components/settings/content-plan-settings
 import { AccountClient } from "@/components/account/account-client";
 
 interface Scholarship { id: string; name: string; shortCode: string; active: boolean }
-interface DiscountType { id: string; name: string; discountValue: number; isPercentage: boolean; active: boolean }
 interface ProgressStage { id: string; name: string; order: number }
 interface AppUser { id: string; name: string; email: string; role: string; telegramChatId?: string }
 interface TgStudent {
@@ -114,7 +113,6 @@ export function SettingsClient({ role }: { role: string }) {
   const { t } = useLanguage();
 
   const [scholarships, setScholarships] = useState<Scholarship[]>([]);
-  const [discounts, setDiscounts] = useState<DiscountType[]>([]);
   const [stages, setStages] = useState<ProgressStage[]>([]);
   const [users, setUsers] = useState<AppUser[]>([]);
 
@@ -150,12 +148,10 @@ export function SettingsClient({ role }: { role: string }) {
   const [savingOwnerCode, setSavingOwnerCode] = useState(false);
 
   const [scholarshipOpen, setScholarshipOpen] = useState(false);
-  const [discountOpen, setDiscountOpen] = useState(false);
   const [stageOpen, setStageOpen] = useState(false);
   const [userOpen, setUserOpen] = useState(false);
 
   const [editingScholarship, setEditingScholarship] = useState<Scholarship | null>(null);
-  const [editingDiscount, setEditingDiscount] = useState<DiscountType | null>(null);
   const [editingStage, setEditingStage] = useState<ProgressStage | null>(null);
   const [editingUser, setEditingUser] = useState<AppUser | null>(null);
   const [saving, setSaving] = useState(false);
@@ -164,13 +160,11 @@ export function SettingsClient({ role }: { role: string }) {
     if (!isAdmin) return;
     Promise.all([
       fetch("/api/scholarships").then((r) => r.json()),
-      fetch("/api/discount-types").then((r) => r.json()),
       fetch("/api/progress-stages").then((r) => r.json()),
       fetch("/api/users").then((r) => r.json()),
       fetch("/api/settings").then((r) => r.json()),
-    ]).then(([s, d, st, u, settings]) => {
+    ]).then(([s, st, u, settings]) => {
       setScholarships(s);
-      setDiscounts(d);
       setStages(st);
       setUsers(u);
       setAlertDays(settings.telegram_alert_days_before ?? "3");
@@ -305,31 +299,6 @@ export function SettingsClient({ role }: { role: string }) {
     toast({ title: "Scholarship deactivated" });
   }
 
-  async function handleDiscount(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setSaving(true);
-    const fd = new FormData(e.currentTarget);
-    const body = {
-      name: fd.get("name"),
-      description: fd.get("description") || null,
-    };
-    const url = editingDiscount ? `/api/discount-types/${editingDiscount.id}` : "/api/discount-types";
-    const method = editingDiscount ? "PATCH" : "POST";
-    await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    const updated = await fetch("/api/discount-types").then((r) => r.json());
-    setDiscounts(updated);
-    setDiscountOpen(false);
-    setEditingDiscount(null);
-    setSaving(false);
-    toast({ title: "Discount type saved" });
-  }
-
-  async function deactivateDiscount(id: string) {
-    await fetch(`/api/discount-types/${id}`, { method: "DELETE" });
-    setDiscounts((prev) => prev.map((d) => d.id === id ? { ...d, active: false } : d));
-    toast({ title: "Discount type deactivated" });
-  }
-
   async function handleStage(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setSaving(true);
@@ -394,7 +363,6 @@ export function SettingsClient({ role }: { role: string }) {
       <Tabs defaultValue="scholarships">
         <TabsList className="flex-wrap h-auto gap-1">
           <TabsTrigger value="scholarships">{t.settings.scholarships}</TabsTrigger>
-          <TabsTrigger value="discounts">{t.settings.discountTypes}</TabsTrigger>
           <TabsTrigger value="stages">{t.settings.progressStages}</TabsTrigger>
           <TabsTrigger value="users">{t.settings.users}</TabsTrigger>
           <TabsTrigger value="bot" onClick={() => { if (tgStudents.length === 0 && !tgLoading) loadTelegramData(); }}>🤖 Bot</TabsTrigger>
@@ -428,42 +396,6 @@ export function SettingsClient({ role }: { role: string }) {
                       {s.active && (
                         <Button size="icon" variant="ghost" className="h-7 w-7 text-destructive"
                           onClick={() => deactivateScholarship(s.id)}>
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        {/* Discount Types Tab */}
-        <TabsContent value="discounts">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle className="text-base">{t.settings.discountTypes}</CardTitle>
-              <Button size="sm" onClick={() => { setEditingDiscount(null); setDiscountOpen(true); }}>
-                <Plus className="mr-1 h-3.5 w-3.5" /> {t.common.add}
-              </Button>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-2">
-                {discounts.map((d) => (
-                  <div key={d.id} className="flex items-center justify-between rounded-md border p-3">
-                    <div>
-                      <p className="text-sm font-medium">{d.name}</p>
-                      {!d.active && <Badge variant="secondary" className="text-xs mt-1">{t.common.inactive}</Badge>}
-                    </div>
-                    <div className="flex gap-1">
-                      <Button size="icon" variant="ghost" className="h-7 w-7"
-                        onClick={() => { setEditingDiscount(d); setDiscountOpen(true); }}>
-                        <Pencil className="h-3.5 w-3.5" />
-                      </Button>
-                      {d.active && (
-                        <Button size="icon" variant="ghost" className="h-7 w-7 text-destructive"
-                          onClick={() => deactivateDiscount(d.id)}>
                           <Trash2 className="h-3.5 w-3.5" />
                         </Button>
                       )}
@@ -1024,27 +956,6 @@ export function SettingsClient({ role }: { role: string }) {
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setScholarshipOpen(false)}>{t.common.cancel}</Button>
-              <Button type="submit" disabled={saving}>{saving ? t.common.loading : t.common.save}</Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-
-      {/* Discount Dialog */}
-      <Dialog open={discountOpen} onOpenChange={(o) => { setDiscountOpen(o); if (!o) setEditingDiscount(null); }}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>{editingDiscount ? t.settings.discountTypes : t.settings.addDiscount}</DialogTitle></DialogHeader>
-          <form onSubmit={handleDiscount} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="d-name">{t.common.name}</Label>
-              <Input id="d-name" name="name" defaultValue={editingDiscount?.name ?? ""} required />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="d-desc">{t.payments.description}</Label>
-              <Input id="d-desc" name="description" defaultValue={""} />
-            </div>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setDiscountOpen(false)}>{t.common.cancel}</Button>
               <Button type="submit" disabled={saving}>{saving ? t.common.loading : t.common.save}</Button>
             </DialogFooter>
           </form>
